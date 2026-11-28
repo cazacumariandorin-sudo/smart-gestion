@@ -121,7 +121,10 @@ export default function Empresas() {
       return res.data;
     },
     onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ['empresas'] });
+      ['empresas', 'solicitudes-privilegio', 'invitaciones-pendientes', 'solicitudes-empresa',
+        'espacios-empresa', 'planes-empresa', 'usuarios-empresa'].forEach((key) =>
+        qc.invalidateQueries({ queryKey: [key] })
+      );
       toast({ title: 'Empresa borrada', description: `${data?.usuarios_desvinculados || 0} usuario(s) desvinculado(s).` });
       setBorrando(null);
     },

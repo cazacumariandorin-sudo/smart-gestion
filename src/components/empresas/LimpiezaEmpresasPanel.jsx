@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
@@ -9,6 +10,7 @@ import { Eraser, Loader2, Search } from 'lucide-react';
  * ya no existen: las inactivas siguen en la base de datos y no se tocan.
  */
 export default function LimpiezaEmpresasPanel() {
+  const qc = useQueryClient();
   const [analizando, setAnalizando] = useState(false);
   const [huerfanos, setHuerfanos] = useState(null);
   const [limpiando, setLimpiando] = useState(null);
@@ -33,6 +35,11 @@ export default function LimpiezaEmpresasPanel() {
     try {
       await base44.functions.invoke('limpiarEmpresa', { modo: 'purgar', empresa_id: empresaId });
       setHuerfanos((prev) => (prev || []).filter((h) => h.empresa_id !== empresaId));
+      // Refrescar todo lo que colgaba de esa empresa para que no queden tarjetas a la vista
+      ['empresas', 'solicitudes-privilegio', 'invitaciones-pendientes', 'solicitudes-empresa',
+        'espacios-empresa', 'planes-empresa', 'usuarios-empresa'].forEach((key) =>
+        qc.invalidateQueries({ queryKey: [key] })
+      );
       toast({ title: 'Rastros eliminados' });
     } catch (e) {
       toast({ title: 'Error al limpiar', description: e?.message, variant: 'destructive' });
