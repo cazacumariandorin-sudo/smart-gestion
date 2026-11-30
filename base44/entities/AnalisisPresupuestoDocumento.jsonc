@@ -1,0 +1,440 @@
+{
+  "name": "AnalisisPresupuestoDocumento",
+  "type": "object",
+  "description": "An\u00e1lisis de extracci\u00f3n de un documento de presupuesto (PDF o Excel), guardado por separado seg\u00fan su tipo. Conserva las l\u00edneas le\u00eddas con sus datos ausentes marcados como desconocidos, los hallazgos con su evidencia y el estado de revisi\u00f3n de cada uno. Es material de apoyo: no crea ni modifica ning\u00fan presupuesto.",
+  "properties": {
+    "tipo_documento": {
+      "type": "string",
+      "enum": [
+        "pdf",
+        "excel",
+        "otro"
+      ],
+      "enumColors": [
+        "red",
+        "green",
+        "gray"
+      ],
+      "default": "otro",
+      "description": "Formato del documento analizado. Los resultados de PDF y Excel se mantienen separados."
+    },
+    "archivo_nombre": {
+      "type": "string"
+    },
+    "archivo_url": {
+      "type": "string",
+      "description": "Archivo original (almacenamiento privado de la app)."
+    },
+    "archivo_tipo": {
+      "type": "string",
+      "description": "Tipo MIME declarado por el navegador."
+    },
+    "hojas": {
+      "type": "array",
+      "description": "Hojas del libro detectadas (solo Excel).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "filas": {
+            "type": "number"
+          },
+          "usada": {
+            "type": "boolean",
+            "description": "true si de esa hoja se han extra\u00eddo partidas."
+          }
+        }
+      }
+    },
+    "lineas": {
+      "type": "array",
+      "description": "Filas le\u00eddas del documento, en su orden original. Incluye filas de estructura (cap\u00edtulo, subcap\u00edtulo, nota) y partidas.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo_fila": {
+            "type": "string",
+            "enum": [
+              "partida",
+              "capitulo",
+              "subcapitulo",
+              "nota"
+            ]
+          },
+          "capitulo": {
+            "type": "string"
+          },
+          "subcapitulo": {
+            "type": "string"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "unidad": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "cantidad": {
+            "type": "number",
+            "description": "Cantidad solo si figura en el documento. Vac\u00edo = desconocida (nunca cero)."
+          },
+          "cantidad_detectada": {
+            "type": "boolean"
+          },
+          "precio_unitario": {
+            "type": "number",
+            "description": "Precio solo si figura en el documento. Vac\u00edo = desconocido."
+          },
+          "precio_detectado": {
+            "type": "boolean"
+          },
+          "importe": {
+            "type": "number",
+            "description": "Importe solo si figura en el documento. Vac\u00edo = desconocido."
+          },
+          "importe_detectado": {
+            "type": "boolean"
+          },
+          "medicion": {
+            "type": "string",
+            "description": "Texto de medici\u00f3n del que sale la cantidad."
+          },
+          "observaciones": {
+            "type": "string"
+          },
+          "incidencias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Avisos concretos de esta l\u00ednea."
+          },
+          "patron": {
+            "type": "object",
+            "description": "Patr\u00f3n aprendido con el que coincide esta partida, si lo hay.",
+            "properties": {
+              "clave": {
+                "type": "string"
+              },
+              "veces": {
+                "type": "number"
+              },
+              "precio_medio": {
+                "type": "number"
+              },
+              "confianza": {
+                "type": "number"
+              },
+              "desviacion_pct": {
+                "type": "number",
+                "description": "Diferencia porcentual del precio del documento frente al precio medio aprendido."
+              }
+            }
+          }
+        }
+      }
+    },
+    "hallazgos": {
+      "type": "array",
+      "description": "Incoherencias detectadas, cada una con su evidencia y su decisi\u00f3n humana.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "description": "precio_ausente | cantidad_dudosa | importe_incoherente | posible_duplicidad | descripcion_incompleta | no_ofertar | desviacion_precio | total_descuadrado"
+          },
+          "severidad": {
+            "type": "string",
+            "enum": [
+              "alta",
+              "media",
+              "baja"
+            ],
+            "enumColors": [
+              "red",
+              "yellow",
+              "gray"
+            ]
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "detalle": {
+            "type": "string"
+          },
+          "evidencia": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Textos del documento que respaldan el hallazgo."
+          },
+          "lineas_indices": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Posiciones de las l\u00edneas afectadas dentro de `lineas`."
+          },
+          "estado_revision": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "confirmado",
+              "corregido",
+              "descartado"
+            ],
+            "enumColors": [
+              "gray",
+              "green",
+              "yellow",
+              "red"
+            ],
+            "default": "pendiente"
+          },
+          "nota_revision": {
+            "type": "string",
+            "description": "Correcci\u00f3n o matiz indicado por la persona que revisa."
+          },
+          "revisado_por": {
+            "type": "string"
+          },
+          "revisado_en": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "totales": {
+      "type": "object",
+      "description": "Cifras del documento separando lo que consta de lo que no.",
+      "properties": {
+        "lineas": {
+          "type": "number"
+        },
+        "partidas": {
+          "type": "number"
+        },
+        "con_precio": {
+          "type": "number"
+        },
+        "sin_precio": {
+          "type": "number"
+        },
+        "importe_conocido": {
+          "type": "number",
+          "description": "Suma de los importes que figuran en el documento."
+        },
+        "importe_estimado": {
+          "type": "number",
+          "description": "Suma usando cantidad \u00d7 precio donde falte el importe."
+        },
+        "total_documento": {
+          "type": "number",
+          "description": "Total declarado por el documento, si lo trae."
+        },
+        "hallazgos": {
+          "type": "number"
+        },
+        "hallazgos_alta": {
+          "type": "number"
+        }
+      }
+    },
+    "resumen": {
+      "type": "string"
+    },
+    "supuestos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Decisiones de interpretaci\u00f3n tomadas al leer el documento."
+    },
+    "datos_no_disponibles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "confianza": {
+      "type": "number",
+      "description": "Confianza global de la extracci\u00f3n (0-1)."
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "borrador",
+        "revisado",
+        "archivado"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "gray"
+      ],
+      "default": "borrador",
+      "description": "borrador = hallazgos sin decidir; revisado = todos los hallazgos tienen decisi\u00f3n humana."
+    },
+    "patrones_guardados": {
+      "type": "number",
+      "description": "Patrones que se guardaron a partir de este an\u00e1lisis."
+    },
+    "generado_por": {
+      "type": "string"
+    },
+    "generado_por_nombre": {
+      "type": "string"
+    },
+    "generado_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tipo_documento",
+    "generado_en"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        }
+      ]
+    }
+  }
+}

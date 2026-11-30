@@ -5,13 +5,14 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, FileText, AlertTriangle, Download, Pencil, Send, Check, X, RotateCcw, Loader2, History, Trash2, Upload } from "lucide-react";
+import { Plus, FileText, AlertTriangle, Download, Pencil, Send, Check, X, RotateCcw, Loader2, History, Trash2, Upload, Brain } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import PresupuestoForm from "@/pages/presupuestos/PresupuestoForm";
 import HistorialVersionesPresupuesto from "@/components/presupuestos/HistorialVersionesPresupuesto";
 import InformesTecnicosPresupuesto, { ROLES_INFORMES_INTERNOS } from "@/components/presupuestos/InformesTecnicosPresupuesto";
 import ImportarPresupuestosDialog from "@/components/presupuestos/ImportarPresupuestosDialog";
+import AprendizajePresupuestosDialog from "@/components/presupuestos/aprendizaje/AprendizajePresupuestosDialog";
 import { useUserRole } from "@/lib/useUserRole";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullToRefreshIndicator from "@/components/PullToRefreshIndicator";
@@ -59,6 +60,7 @@ export default function Presupuestos() {
     const [informesDe, setInformesDe] = useState(null);      // presupuesto cuyos informes internos se están viendo
     const [borrar, setBorrar] = useState(null);              // presupuesto que se va a eliminar (pide confirmación)
     const [showImportar, setShowImportar] = useState(false);
+    const [showAprendizaje, setShowAprendizaje] = useState(false);
     const { role } = useUserRole();
     const verInformes = ROLES_INFORMES_INTERNOS.includes(role);
     // Mismos roles que el servidor para crear presupuestos
@@ -193,6 +195,12 @@ export default function Presupuestos() {
                     <p className="text-sm text-muted-foreground">Gestión y consolidación desde partes de trabajo</p>
                 </div>
                 <div className="flex gap-2">
+                    {puedeImportar && (
+                        <Button variant="outline" onClick={() => setShowAprendizaje(true)} className="gap-2">
+                            <Brain className="w-4 h-4" />
+                            Aprendizaje
+                        </Button>
+                    )}
                     {puedeImportar && (
                         <Button variant="outline" onClick={() => setShowImportar(true)} className="gap-2">
                             <Upload className="w-4 h-4" />
@@ -368,6 +376,12 @@ export default function Presupuestos() {
                 open={showImportar}
                 onClose={() => setShowImportar(false)}
                 onImported={() => queryClient.invalidateQueries({ queryKey: ['presupuestos'] })}
+            />
+
+            {/* Aprendizaje: histórico de patrones y análisis de documentos por formato */}
+            <AprendizajePresupuestosDialog
+                open={showAprendizaje}
+                onClose={() => setShowAprendizaje(false)}
             />
 
             {/* Historial interno de versiones */}

@@ -1,0 +1,288 @@
+{
+  "name": "PatronPresupuesto",
+  "type": "object",
+  "description": "Patr\u00f3n aprendido de una partida de presupuesto. Se deriva del hist\u00f3rico de presupuestos (frecuencia, unidad y precios) o de un documento ya revisado, y conserva la evidencia de los presupuestos de los que sale. Es una SUGERENCIA revisable: nace en estado pendiente, no cambia ning\u00fan presupuesto y no aporta precios cuando el origen no los ten\u00eda.",
+  "properties": {
+    "clave": {
+      "type": "string",
+      "description": "Clave de coincidencia: descripci\u00f3n normalizada + unidad. Es la identidad del patr\u00f3n."
+    },
+    "descripcion_normalizada": {
+      "type": "string",
+      "description": "Descripci\u00f3n sin acentos, en may\u00fasculas y sin signos, usada para comparar."
+    },
+    "descripcion_display": {
+      "type": "string",
+      "description": "Descripci\u00f3n legible de la partida tal como se presupuest\u00f3."
+    },
+    "unidad": {
+      "type": "string",
+      "description": "Unidad habitual de la partida (ud, m, m2, m3, ml, kg, h, pa, d\u00eda)."
+    },
+    "capitulo": {
+      "type": "string",
+      "description": "Cap\u00edtulo de la partida cuando el origen lo indica (documentos). El hist\u00f3rico de presupuestos no lo guarda por l\u00ednea."
+    },
+    "codigo": {
+      "type": "string",
+      "description": "C\u00f3digo de la partida cuando el origen lo indica (documentos). El hist\u00f3rico de presupuestos no lo guarda por l\u00ednea."
+    },
+    "veces_aparece": {
+      "type": "number",
+      "description": "N\u00famero de l\u00edneas de presupuesto que respaldan este patr\u00f3n."
+    },
+    "precio_muestra": {
+      "type": "number",
+      "description": "Cu\u00e1ntas de esas l\u00edneas tra\u00edan precio. Si es 0, el patr\u00f3n no aporta ning\u00fan precio."
+    },
+    "precio_medio": {
+      "type": "number",
+      "description": "Precio unitario medio de las l\u00edneas con precio. Vac\u00edo si no hay muestra."
+    },
+    "precio_min": {
+      "type": "number",
+      "description": "Precio unitario m\u00ednimo observado."
+    },
+    "precio_max": {
+      "type": "number",
+      "description": "Precio unitario m\u00e1ximo observado."
+    },
+    "precio_ultimo": {
+      "type": "number",
+      "description": "\u00daltimo precio presupuestado (el del presupuesto m\u00e1s reciente)."
+    },
+    "variabilidad": {
+      "type": "number",
+      "description": "Dispersi\u00f3n relativa de los precios (desviaci\u00f3n t\u00edpica / media). Alta variabilidad reduce la confianza."
+    },
+    "fuentes": {
+      "type": "array",
+      "description": "Presupuestos de los que sale el patr\u00f3n (evidencia, hasta 12).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "presupuesto_id": {
+            "type": "string"
+          },
+          "codigo_registro": {
+            "type": "string"
+          },
+          "cliente_name": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string"
+          },
+          "cantidad": {
+            "type": "number"
+          },
+          "precio_unitario": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "clientes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Clientes para los que se ha presupuestado esta partida (hasta 10)."
+    },
+    "origen": {
+      "type": "string",
+      "enum": [
+        "historico",
+        "documento",
+        "manual"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "historico",
+      "description": "historico = aprendido de los presupuestos guardados; documento = guardado desde un documento revisado; manual = creado a mano."
+    },
+    "confianza": {
+      "type": "number",
+      "description": "Confianza 0-1 seg\u00fan frecuencia, muestra de precios y variabilidad. No es una validaci\u00f3n comercial."
+    },
+    "estado_revision": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "confirmado",
+        "descartado"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "pendiente",
+      "description": "pendiente = sugerencia sin revisar; confirmado = una persona lo ha dado por v\u00e1lido; descartado = no se usa para sugerir."
+    },
+    "revisado_por": {
+      "type": "string",
+      "description": "Email de quien confirm\u00f3 o descart\u00f3 el patr\u00f3n."
+    },
+    "revisado_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nota_revision": {
+      "type": "string",
+      "description": "Matiz indicado al revisar el patr\u00f3n."
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true,
+      "description": "false = el patr\u00f3n queda archivado y deja de usarse para sugerir."
+    },
+    "generado_en": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento del \u00faltimo aprendizaje que actualiz\u00f3 el patr\u00f3n."
+    }
+  },
+  "required": [
+    "clave",
+    "descripcion_display",
+    "unidad",
+    "veces_aparece"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        }
+      ]
+    }
+  }
+}
