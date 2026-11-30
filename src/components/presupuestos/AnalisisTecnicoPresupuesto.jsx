@@ -76,10 +76,14 @@ export default function AnalisisTecnicoPresupuesto({
   };
 
   const aplicarPrecios = () => {
-    // Solo se aplican las partidas que el análisis ha podido valorar
+    // El precio propuesto es el TOTAL de la línea: al presupuesto se lleva el
+    // precio unitario (total ÷ cantidad), o se multiplicaría por la cantidad.
     const lista = resultado.partidas
       .filter((p) => p.coste_total > 0)
-      .map((p) => ({ indice: p.indice, precio_unitario: Number(precios[p.indice]) || 0 }));
+      .map((p) => ({
+        indice: p.indice,
+        precio_unitario: r2((Number(precios[p.indice]) || 0) / (Number(p.cantidad) || 1)),
+      }));
     onAplicarPrecios(lista);
     toast.success('Precios aplicados al presupuesto (puedes seguir editándolos)');
     onClose();
@@ -208,7 +212,7 @@ export default function AnalisisTecnicoPresupuesto({
                           <th className="text-right p-2">Dietas</th>
                           <th className="text-right p-2">Despl.</th>
                           <th className="text-right p-2">Coste</th>
-                          <th className="text-right p-2">Precio propuesto</th>
+                          <th className="text-right p-2">Precio propuesto (línea)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">

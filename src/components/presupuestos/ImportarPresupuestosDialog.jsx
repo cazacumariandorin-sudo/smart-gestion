@@ -26,6 +26,7 @@ const aPayload = (p, cliente_id) => ({
     .map((l) => ({
       tipo: l.tipo === 'texto' ? 'texto' : 'linea',
       descripcion: String(l.descripcion).trim(),
+      detalle: l.tipo === 'texto' ? undefined : (l.detalle || undefined),
       cantidad: l.tipo === 'texto' ? undefined : Number(l.cantidad) || 0,
       unidad: l.unidad || 'ud',
       precio_unitario: l.tipo === 'texto' ? undefined : Number(l.precio_unitario) || 0,
@@ -100,7 +101,7 @@ export default function ImportarPresupuestosDialog({ open, onClose, onImported }
       try {
         const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
         const archivo = { nombre: file.name, url: file_uri, tipo: file.type, fecha_subida: new Date().toISOString() };
-        const { datos, error } = await analizarPresupuestoExterno({ file_url: file_uri, file_name: file.name });
+        const { datos, error } = await analizarPresupuestoExterno({ file, file_url: file_uri, file_name: file.name });
         if (error || !datos) throw new Error(error || 'No se pudo leer el documento');
         const propuesta = normalizarPropuesta(datos, archivo, clientes);
         setPropuestas((prev) => prev.map((p) => (p.tempId === tempId ? { ...p, ...propuesta, tempId, estado: 'lista' } : p)));

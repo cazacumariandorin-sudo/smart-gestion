@@ -96,6 +96,7 @@ export function normalizarPropuesta(datos, archivo, clientes = []) {
       return {
         tipo,
         descripcion: String(l?.descripcion ?? '').trim(),
+        detalle: String(l?.detalle ?? '').trim(),
         cantidad: tipo === 'texto' ? 0 : (aNumero(l?.cantidad) || 1),
         unidad: String(l?.unidad ?? '').trim() || 'ud',
         precio_unitario: tipo === 'texto' ? 0 : aNumero(l?.precio_unitario),
@@ -122,9 +123,119 @@ export function normalizarPropuesta(datos, archivo, clientes = []) {
   };
 }
 
+// ─── Excel: lectura determinista de celdas ──────────────────────────────────
+// Un Excel trae su tabla ya escrita: se copia celda a celda y no se resume con
+// IA, que es lo que convertía 66 partidas reales en 6 líneas inventadas.
+
+const COLUMNAS = {
+  capitulo: ['CAPITULO'],
+  subcapitulo: ['SUBCAPITULO'],
+  codigo: ['CODIGO', 'REFERENCIA', 'REF'],
+  unidad: ['UD', 'UNIDAD', 'UDS'],
+  resumen: ['RESUMEN'],
+  descripcion: ['DESCRIPCION', 'CONCEPTO'],
+  cantidad: ['CANTIDAD', 'CANT'],
+  precio: ['PRECIO UNITARIO', 'PRECIO UNIT', 'PRECIO'],
+};
+
+const MAYUS = (v) => String(v ?? '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const MAPA_TOTALES = /^(TOTAL|SUBTOTAL|SUMA|BASE IMPONIBLE|IVA)/;
+
+function mapearCabecera(fila) {
+  const mapa = {};
+  (fila || []).forEach((celda, i) => {
+    const t = MAYUS(celda);
+    if (!t) return;
+    for (const [campo, alias] of Object.entries(COLUMNAS)) {
+      if (mapa[campo] !== undefined) continue;
+      if (alias.some((a) => t === a || t.startsWith(a))) { mapa[campo] = i; return; }
+    }
+  });
+  const tieneTexto = mapa.descripcion !== undefined || mapa.resumen !== undefined;
+  return tieneTexto && mapa.cantidad !== undefined ? mapa : null;
+}
+
+function tituloDeHoja(filas, hasta) {
+  for (let i = 0; i < Math.min(hasta, 6); i++) {
+    const celda = String((filas[i] || []).find((c) => String(c ?? '').trim().length > 15) ?? '').trim();
+    if (celda) return celda.slice(0, 120);
+  }
+  return '';
+}
+
+async function leerExcelPresupuesto(file) {
+  const modulo = await import('xlsx');
+  const XLSX = modulo.default || modulo;
+  const libro = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const candidatas = [];
+
+  for (const nombre of libro.SheetNames) {
+    const filas = XLSX.utils.sheet_to_json(libro.Sheets[nombre], { header: 1, raw: true, defval: '' });
+    let indiceCabecera = -1;
+    let mapa = null;
+    for (let i = 0; i < Math.min(filas.length, 30); i++) {
+      const m = mapearCabecera(filas[i]);
+      if (m) { indiceCabecera = i; mapa = m; break; }
+    }
+    if (!mapa) continue;
+
+    const lineas = [];
+    for (let i = indiceCabecera + 1; i < filas.length; i++) {
+      const fila = filas[i] || [];
+      const celda = (campo) => (mapa[campo] !== undefined ? fila[mapa[campo]] : '');
+      const resumen = String(celda('resumen') ?? '').trim();
+      const descripcion = String(celda('descripcion') ?? '').trim();
+      const cantidad = aNumero(celda('cantidad'));
+      // Las filas de capítulo y los totales no tienen cantidad: no son partidas
+      if (cantidad <= 0) continue;
+      if (!resumen && !descripcion) continue;
+      if (MAPA_TOTALES.test(MAYUS(resumen || descripcion))) continue;
+      const codigo = String(celda('codigo') ?? '').trim();
+      const larga = descripcion && descripcion !== resumen ? descripcion : '';
+      lineas.push({
+        tipo: 'linea',
+        descripcion: resumen || descripcion,
+        detalle: [codigo ? `Código ${codigo}` : '', larga].filter(Boolean).join(' · '),
+        cantidad,
+        unidad: String(celda('unidad') ?? '').trim() || 'ud',
+        precio_unitario: aNumero(celda('precio')),
+        iva_pct: 21,
+      });
+    }
+    if (lineas.length) candidatas.push({ nombre, lineas, titulo: tituloDeHoja(filas, indiceCabecera) });
+  }
+
+  if (!candidatas.length) return null;
+  return candidatas.find((c) => /IMPORT|PARTIDA|LINEA|DATOS/i.test(c.nombre))
+    || candidatas.sort((a, b) => b.lineas.length - a.lineas.length)[0];
+}
+
 /** Lee un documento externo y devuelve { datos, error }. */
-export async function analizarPresupuestoExterno({ file_url, file_name }) {
+export async function analizarPresupuestoExterno({ file, file_url, file_name }) {
   if (!file_url) return { datos: null, error: 'Sin documento que analizar' };
+
+  if (file && /\.(xlsx|xls|csv)$/i.test(file_name || '')) {
+    try {
+      const tabla = await leerExcelPresupuesto(file);
+      if (tabla?.lineas?.length) {
+        const sinPrecios = tabla.lineas.every((l) => !l.precio_unitario);
+        return {
+          datos: {
+            tipo_documento: 'presupuesto',
+            titulo: tabla.titulo,
+            resumen: `Leído del archivo: ${tabla.lineas.length} partidas de la hoja «${tabla.nombre}».`,
+            lineas: tabla.lineas,
+            datos_no_disponibles: sinPrecios ? ['El documento no trae precios: las partidas quedan sin valorar.'] : [],
+            total: 0,
+          },
+          error: null,
+        };
+      }
+    } catch (e) {
+      // sin tabla legible se intenta la lectura con IA
+    }
+  }
+
   try {
     const res = await base44.integrations.Core.InvokeLLM({
       prompt: `${PROMPT}\n\nArchivo: ${file_name || 'documento'}`,
