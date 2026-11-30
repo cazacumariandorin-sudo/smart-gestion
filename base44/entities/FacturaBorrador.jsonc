@@ -90,15 +90,23 @@
       },
       "type": "array"
     },
+    "emitida_fecha": {
+      "description": "Fecha en que se vincul\u00f3 con la factura oficial del libro de IVA",
+      "type": "string"
+    },
     "estado": {
       "default": "borrador",
-      "description": "borrador = en preparaci\u00f3n; preparada = Excel de importaci\u00f3n generado; emitida = ya existe la factura oficial en Contasimple (fase posterior); anulada",
+      "description": "borrador = en preparaci\u00f3n; preparada = Excel de importaci\u00f3n generado; emitida = vinculada con la factura oficial del libro de IVA; anulada",
       "enum": [
         "borrador",
         "preparada",
         "emitida",
         "anulada"
       ],
+      "type": "string"
+    },
+    "factura_iva_id": {
+      "description": "Factura oficial (registro del libro de IVA) con la que se vincul\u00f3",
       "type": "string"
     },
     "fecha": {
@@ -197,6 +205,17 @@
       "description": "Fecha hasta la que es v\u00e1lido el borrador; se usa como vencimiento al preparar el Excel",
       "format": "date",
       "type": "string"
+    },
+    "vinculado_por": {
+      "description": "Email de quien vincul\u00f3 la factura oficial",
+      "type": "string"
+    },
+    "vinculo_diferencias": {
+      "description": "Diferencias entre el borrador y la factura oficial que una persona confirm\u00f3 al vincular (vac\u00edo si coincid\u00edan)",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "required": [
