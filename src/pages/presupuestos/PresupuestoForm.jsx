@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import OcrUploader from "@/components/gastos/OcrUploader";
 import ParteSelector from "@/components/presupuestos/ParteSelector";
+import ClientePicker from "@/components/presupuestos/ClientePicker";
 import ImportarPartidasDocumento from "@/components/presupuestos/ImportarPartidasDocumento";
 import AnalisisTecnicoPresupuesto from "@/components/presupuestos/AnalisisTecnicoPresupuesto";
 import { extraerConceptosDesdeTexto } from "@/lib/conceptosExtractor";
@@ -503,25 +504,16 @@ export default function PresupuestoForm({ onSubmit, onCancel, presupuestoInicial
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="cliente">Cliente *</Label>
-                                <Select
+                                <ClientePicker
+                                    id="cliente"
+                                    clientes={clientes}
                                     value={formData.cliente_id}
-                                    onValueChange={(value) => {
+                                    onChange={(value) => {
                                         const cliente = clientes.find(c => c.id === value);
                                         setTarifaEdit(null);
                                         setFormData(prev => ({ ...prev, cliente_id: value, cliente_name: cliente?.name || '', obra_id: '', obra_name: '', codigo_obra: '' }));
                                     }}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Seleccionar cliente" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {clientes.map(cliente => (
-                                            <SelectItem key={cliente.id} value={cliente.id}>
-                                                {cliente.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                />
                             </div>
                             <div className="space-y-2">
                                 <Label>Obra / proyecto</Label>
