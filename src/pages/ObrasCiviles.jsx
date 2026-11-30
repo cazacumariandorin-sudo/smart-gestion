@@ -5,7 +5,7 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import PullToRefreshIndicator from '@/components/PullToRefreshIndicator';
 import { base44 } from '@/api/base44Client';
 import { useUserRole } from '@/lib/useUserRole';
-import { Plus, Search, Pencil, Trash2, Building2, Save, Loader2, Calendar, Euro, Package, X, Camera, BarChart3, Power } from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, Building2, Save, Loader2, Calendar, Euro, Package, X, Camera, BarChart3, Power, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,6 +22,7 @@ import ObraMaterialesPanel from '@/components/obras/ObraMaterialesPanel';
 import ObraFotosPanel from '@/components/obras/ObraFotosPanel';
 import ObraSeguimientoPanel from '@/components/obras/ObraSeguimientoPanel';
 import QueryErrorFallback from '@/components/QueryErrorFallback';
+import GrupoListadoHeader from '@/components/common/GrupoListadoHeader';
 import { toast } from 'sonner';
 
 const STATUS_CFG = {
@@ -29,6 +30,14 @@ const STATUS_CFG = {
   pausada: { label: 'Pausada', className: 'bg-amber-100 text-amber-700 border-amber-200' },
   finalizada: { label: 'Finalizada', className: 'bg-gray-100 text-gray-600 border-gray-200' },
   presupuesto: { label: 'Presupuesto', className: 'bg-blue-100 text-blue-700 border-blue-200' },
+};
+
+const DISCIPLINA_LABEL = {
+  bms: 'BMS',
+  refrigeracion_industrial: 'Refrigeración industrial',
+  climatizacion: 'Climatización',
+  electricidad: 'Electricidad',
+  otro: 'Otro',
 };
 
 const empty = {
@@ -46,6 +55,7 @@ export default function ObrasCiviles() {
   const canDelete = isAdmin;
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [agrupar, setAgrupar] = useState('none');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(empty);
@@ -122,6 +132,91 @@ export default function ObrasCiviles() {
     return matchQ && matchS;
   });
 
+  // Agrupación por cliente o por tipo (civil / disciplina de ingeniería)
+  const grupoDe = (o) => {
+    if (agrupar === 'cliente') return o.client_name?.trim() || 'Sin cliente';
+    if (agrupar === 'tipo') {
+      return o.es_proyecto_ingenieria
+        ? `Ingeniería · ${DISCIPLINA_LABEL[o.disciplina_ingenieria] || 'Otro'}`
+        : 'Obra civil';
+    }
+    return null;
+  };
+  const grupos = agrupar === 'none' ? null : Object.entries(
+    filtered.reduce((acc, o) => {
+      const k = grupoDe(o);
+      (acc[k] = acc[k] || []).push(o);
+      return acc;
+    }, {})
+  ).sort((a, b) => {
+    if (a[0] === 'Obra civil') return -1;
+    if (b[0] === 'Obra civil') return 1;
+    return a[0].localeCompare(b[0], 'es');
+  });
+
+  const renderCard = (o) => {
+    const sc = STATUS_CFG[o.status] || STATUS_CFG.activa;
+    return (
+      <Card key={o.id} className="p-5 hover:shadow-md transition-shadow flex flex-col gap-3 cursor-pointer" onClick={() => setDetailObra(o)}>
+        <div className="flex items-start justify-between">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap mb-1">
+              <h3 className="font-semibold text-sm truncate">{o.name}</h3>
+              {o.code && <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{o.code}</span>}
+            </div>
+            <Badge variant="outline" className={`text-[10px] ${sc.className}`}>{sc.label}</Badge>
+            {o.activo === false && <Badge variant="outline" className="text-[10px] bg-amber-100 text-amber-700 border-amber-200">Inactiva</Badge>}
+          </div>
+          <div className="flex gap-1 ml-2" onClick={e => e.stopPropagation()}>
+            {(isAdmin || isGerencia || isAdministracion) && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-7 w-7 ${o.activo === false ? 'text-amber-500' : 'text-emerald-600'}`}
+                title={o.activo === false ? 'Reactivar obra' : 'Marcar obra inactiva (oculta sus documentos)'}
+                onClick={() => toggleActivoM.mutate({ id: o.id, value: o.activo === false })}
+              >
+                <Power className="w-3 h-3" />
+              </Button>
+            )}
+            {canCreate && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => open_(o)}><Pencil className="w-3 h-3" /></Button>}
+            {canDelete && <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"><Trash2 className="w-3 h-3" /></Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader><AlertDialogTitle>¿Eliminar obra?</AlertDialogTitle><AlertDialogDescription>"{o.name}" será eliminada permanentemente.</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => deleteM.mutate(o.id)} className="bg-destructive text-destructive-foreground">Eliminar</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>}
+          </div>
+        </div>
+
+        <div className="space-y-1.5 text-xs text-muted-foreground">
+          {o.client_name && <p className="font-medium text-foreground">{o.client_name}</p>}
+          {o.address && <p className="truncate">{o.address}</p>}
+          {(o.start_date || o.end_date) && (
+            <p className="flex items-center gap-1">
+              <Calendar className="w-3 h-3 shrink-0" />
+              {o.start_date ? format(parseISO(o.start_date), 'd MMM yyyy', { locale: es }) : '—'}
+              {o.end_date ? ` → ${format(parseISO(o.end_date), 'd MMM yyyy', { locale: es })}` : ''}
+            </p>
+          )}
+          {o.budget > 0 && (
+            <p className="flex items-center gap-1 font-semibold text-primary">
+              <Euro className="w-3 h-3 shrink-0" /> {o.budget.toLocaleString('es-ES', { minimumFractionDigits: 2 })} €
+            </p>
+          )}
+        </div>
+
+        {o.description && <p className="text-xs text-muted-foreground line-clamp-2">{o.description}</p>}
+      </Card>
+    );
+  };
+
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader
@@ -142,6 +237,11 @@ export default function ObrasCiviles() {
           <MobileSelectItem value="all">Todos los estados</MobileSelectItem>
           {Object.entries(STATUS_CFG).map(([k, v]) => <MobileSelectItem key={k} value={k}>{v.label}</MobileSelectItem>)}
         </MobileSelect>
+        <MobileSelect value={agrupar} onValueChange={setAgrupar} placeholder="Organizar" triggerClassName="w-full sm:w-44">
+          <MobileSelectItem value="none">Sin agrupar</MobileSelectItem>
+          <MobileSelectItem value="cliente">Agrupar por cliente</MobileSelectItem>
+          <MobileSelectItem value="tipo">Agrupar por tipo</MobileSelectItem>
+        </MobileSelect>
       </div>
 
       {isLoading || isError || filtered.length === 0 ? (
@@ -160,70 +260,18 @@ export default function ObrasCiviles() {
           )}
         </>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map(o => {
-            const sc = STATUS_CFG[o.status] || STATUS_CFG.activa;
-            return (
-              <Card key={o.id} className="p-5 hover:shadow-md transition-shadow flex flex-col gap-3 cursor-pointer" onClick={() => setDetailObra(o)}>
-                <div className="flex items-start justify-between">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <h3 className="font-semibold text-sm truncate">{o.name}</h3>
-                      {o.code && <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{o.code}</span>}
-                    </div>
-                    <Badge variant="outline" className={`text-[10px] ${sc.className}`}>{sc.label}</Badge>
-                    {o.activo === false && <Badge variant="outline" className="text-[10px] bg-amber-100 text-amber-700 border-amber-200">Inactiva</Badge>}
-                    </div>
-                  <div className="flex gap-1 ml-2" onClick={e => e.stopPropagation()}>
-                    {(isAdmin || isGerencia || isAdministracion) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={`h-7 w-7 ${o.activo === false ? 'text-amber-500' : 'text-emerald-600'}`}
-                        title={o.activo === false ? 'Reactivar obra' : 'Marcar obra inactiva (oculta sus documentos)'}
-                        onClick={() => toggleActivoM.mutate({ id: o.id, value: o.activo === false })}
-                      >
-                        <Power className="w-3 h-3" />
-                      </Button>
-                    )}
-                    {canCreate && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => open_(o)}><Pencil className="w-3 h-3" /></Button>}
-                    {canDelete && <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"><Trash2 className="w-3 h-3" /></Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader><AlertDialogTitle>¿Eliminar obra?</AlertDialogTitle><AlertDialogDescription>"{o.name}" será eliminada permanentemente.</AlertDialogDescription></AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteM.mutate(o.id)} className="bg-destructive text-destructive-foreground">Eliminar</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 text-xs text-muted-foreground">
-                  {o.client_name && <p className="font-medium text-foreground">{o.client_name}</p>}
-                  {o.address && <p className="truncate">{o.address}</p>}
-                  {(o.start_date || o.end_date) && (
-                    <p className="flex items-center gap-1">
-                      <Calendar className="w-3 h-3 shrink-0" />
-                      {o.start_date ? format(parseISO(o.start_date), 'd MMM yyyy', { locale: es }) : '—'}
-                      {o.end_date ? ` → ${format(parseISO(o.end_date), 'd MMM yyyy', { locale: es })}` : ''}
-                    </p>
-                  )}
-                  {o.budget > 0 && (
-                    <p className="flex items-center gap-1 font-semibold text-primary">
-                      <Euro className="w-3 h-3 shrink-0" /> {o.budget.toLocaleString('es-ES', { minimumFractionDigits: 2 })} €
-                    </p>
-                  )}
-                </div>
-
-                {o.description && <p className="text-xs text-muted-foreground line-clamp-2">{o.description}</p>}
-              </Card>
-            );
-          })}
-        </div>
+        grupos ? (
+          <div>
+            {grupos.map(([titulo, lista]) => (
+              <section key={titulo}>
+                <GrupoListadoHeader titulo={titulo} count={lista.length} icon={Layers} />
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{lista.map(renderCard)}</div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{filtered.map(renderCard)}</div>
+        )
       )}
 
       </div>
