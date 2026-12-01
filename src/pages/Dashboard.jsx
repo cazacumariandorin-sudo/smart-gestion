@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { HUBS, isHubVisible } from '@/lib/hubs';
 import HubSheet from '@/components/dashboard/HubSheet';
 import PageTopBar from '@/components/layout/PageTopBar';
+import ClasificacionIAPanel from '@/components/documentos/ClasificacionIAPanel';
 
 const QUICK_ACCESS = [
   {
@@ -299,6 +300,8 @@ export default function Dashboard() {
           <ModuleCard key={hub.id} hub={hub} kpi={undefined} onOpen={() => setActiveHub(hub)} />
         ))}
       </div>
+
+      {(isAdmin || isGerencia || canAccess('ingenieria')) && <ClasificacionIAPanel />}
 
       <HubSheet
         hub={activeHub}
