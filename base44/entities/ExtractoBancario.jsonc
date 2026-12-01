@@ -1,0 +1,320 @@
+{
+  "name": "ExtractoBancario",
+  "type": "object",
+  "description": "Extracto bancario cargado para an\u00e1lisis. ambito=empresa: lo sube administraci\u00f3n y sirve para conciliar n\u00f3minas, facturas y tickets. ambito=tecnico: extracto privado de un trabajador para localizar pagos a recuperar; al cerrar el an\u00e1lisis se borran sus movimientos y el archivo, y solo queda la solicitud con la evidencia m\u00ednima.",
+  "properties": {
+    "ambito": {
+      "type": "string",
+      "enum": [
+        "empresa",
+        "tecnico"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "empresa",
+      "description": "empresa = extracto de la empresa; tecnico = extracto privado de un trabajador."
+    },
+    "archivo_url": {
+      "type": "string",
+      "description": "URI del archivo original (almacenamiento privado). Se vac\u00eda al purgar un extracto privado."
+    },
+    "archivo_nombre": {
+      "type": "string",
+      "description": "Nombre original del extracto."
+    },
+    "formato": {
+      "type": "string",
+      "description": "csv | xlsx | pdf, seg\u00fan la extensi\u00f3n del archivo."
+    },
+    "banco": {
+      "type": "string",
+      "description": "Banco emisor, si aparece en el extracto."
+    },
+    "cuenta_enmascarada": {
+      "type": "string",
+      "description": "Cuenta con los d\u00edgitos centrales ocultos (por ejemplo ****1234)."
+    },
+    "titular_nombre": {
+      "type": "string",
+      "description": "Titular del extracto (empresa o trabajador)."
+    },
+    "periodo_desde": {
+      "type": "string",
+      "format": "date"
+    },
+    "periodo_hasta": {
+      "type": "string",
+      "format": "date"
+    },
+    "movimientos_total": {
+      "type": "number",
+      "default": 0
+    },
+    "movimientos_propuestos": {
+      "type": "number",
+      "default": 0
+    },
+    "movimientos_conciliados": {
+      "type": "number",
+      "default": 0
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "analizando",
+        "revision",
+        "cerrado",
+        "purgado",
+        "error"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "gray",
+        "red"
+      ],
+      "default": "analizando",
+      "description": "analizando = extrayendo movimientos; revision = propuestas pendientes de decisi\u00f3n; cerrado = todas las propuestas decididas; purgado = extracto privado eliminado tras crear las solicitudes; error = no se pudo leer."
+    },
+    "resumen": {
+      "type": "string",
+      "description": "Resumen del an\u00e1lisis y de las coincidencias encontradas."
+    },
+    "datos_no_disponibles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Informaci\u00f3n que faltaba para poder conciliar algo."
+    },
+    "error": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Empresa propietaria del extracto. Frontera de aislamiento."
+    },
+    "empresa_nombre": {
+      "type": "string"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Trabajador titular cuando ambito=tecnico."
+    },
+    "subido_por": {
+      "type": "string",
+      "description": "Email de quien carg\u00f3 el extracto."
+    },
+    "subido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "purgado_en": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento en que se borraron los movimientos y el archivo privado."
+    }
+  },
+  "required": [
+    "ambito",
+    "archivo_nombre",
+    "estado",
+    "subido_en"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "propietario"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "gerencia"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "administracion"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "contabilidad"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "t\u00e9cnico"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operario"
+              }
+            }
+          ]
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "es_propietario_global": true
+              }
+            },
+            {
+              "user_condition": {
+                "role": "propietario"
+              }
+            },
+            {
+              "data.empresa_id": "{{user.data.empresa_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "gerencia"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "administracion"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "contabilidad"
+                  }
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "es_propietario_global": true
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "data.empresa_id": "{{user.data.empresa_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "gerencia"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "administracion"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "contabilidad"
+                  }
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "es_propietario_global": true
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "data.empresa_id": "{{user.data.empresa_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        }
+      ]
+    }
+  }
+}

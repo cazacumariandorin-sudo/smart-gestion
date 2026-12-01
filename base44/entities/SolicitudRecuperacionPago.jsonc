@@ -1,0 +1,254 @@
+{
+  "name": "SolicitudRecuperacionPago",
+  "type": "object",
+  "description": "Solicitud de reembolso que nace del an\u00e1lisis de un extracto bancario privado de un trabajador. Conserva solo la evidencia m\u00ednima del pago: concepto, importe, fecha y la referencia del gasto propio con el que se corresponde. Los movimientos y el extracto original se borran, y no se guardan n\u00fameros de cuenta ni credenciales.",
+  "properties": {
+    "concepto": {
+      "type": "string",
+      "description": "Concepto del pago tal como lo reconoci\u00f3 el trabajador."
+    },
+    "importe": {
+      "type": "number"
+    },
+    "fecha_pago": {
+      "type": "string",
+      "format": "date"
+    },
+    "gasto_id": {
+      "type": "string",
+      "description": "ID del RegistroGasto propio con el que se corresponde el pago."
+    },
+    "gasto_concepto": {
+      "type": "string"
+    },
+    "gasto_importe": {
+      "type": "number"
+    },
+    "gasto_fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "obra_id": {
+      "type": "string"
+    },
+    "obra_name": {
+      "type": "string"
+    },
+    "evidencia": {
+      "type": "string",
+      "description": "Evidencia m\u00ednima conservada del movimiento: concepto, importe, fecha y referencia del gasto. Sin datos de cuenta."
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "aprobada",
+        "rechazada",
+        "pagada"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red",
+        "blue"
+      ],
+      "default": "pendiente"
+    },
+    "decidido_por": {
+      "type": "string"
+    },
+    "decidido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nota_decision": {
+      "type": "string"
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Empresa del trabajador. Frontera de aislamiento."
+    },
+    "empresa_nombre": {
+      "type": "string"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Trabajador que solicita la recuperaci\u00f3n."
+    },
+    "user_nombre": {
+      "type": "string"
+    },
+    "creado_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "concepto",
+    "importe",
+    "estado",
+    "user_email"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "propietario"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "gerencia"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "administracion"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "contabilidad"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "t\u00e9cnico"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operario"
+              }
+            }
+          ]
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "es_propietario_global": true
+              }
+            },
+            {
+              "user_condition": {
+                "role": "propietario"
+              }
+            },
+            {
+              "data.empresa_id": "{{user.data.empresa_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "gerencia"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "administracion"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "contabilidad"
+                  }
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "es_propietario_global": true
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "data.empresa_id": "{{user.data.empresa_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "contabilidad"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        }
+      ]
+    }
+  }
+}

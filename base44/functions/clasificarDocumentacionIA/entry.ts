@@ -27,6 +27,24 @@ const ESQUEMA = {
   required: ['tipo', 'confianza'],
 };
 
+// Módulo de la app en el que se muestra cada tipo de documento. La reubicación
+// no copia ni mueve el archivo: asigna el módulo correcto y deja traza.
+const MODULO_POR_TIPO = {
+  plano_planta: 'planos',
+  esquema_conexion: 'planos',
+  pid_proceso: 'planos',
+  esquema_hidraulico: 'planos',
+  ficha_tecnica_equipo: 'manuales',
+  factura: 'gastos',
+  albaran: 'gastos',
+  ticket: 'gastos',
+  proforma: 'gastos',
+  pedido: 'gastos',
+  presupuesto: 'gastos',
+  listado_puntos: 'ingenieria',
+  lista_material: 'ingenieria',
+};
+
 const LOTE = 5;
 
 // Los archivos subidos llevan delante un hash; el nombre original va detrás.
@@ -44,6 +62,30 @@ function esPendiente(doc) {
   return doc.tipo === 'otro' || !doc.tipo || !doc.nombre_archivo || doc.estado === 'pendiente_revision';
 }
 
+function urlDocumento(doc) {
+  return doc.archivo_url_mejorado || doc.archivo_url_original || '';
+}
+
+/**
+ * Módulo que corresponde a un documento según su tipo ya clasificado y, si el
+ * tipo es "otro", según su nombre, carpeta de origen o extensión.
+ * Devuelve null cuando no hay datos suficientes para ubicarlo.
+ */
+function moduloDelDocumento(doc) {
+  const porTipo = MODULO_POR_TIPO[doc.tipo];
+  if (porTipo) return porTipo;
+
+  const url = urlDocumento(doc);
+  const pista = `${doc.nombre_archivo || nombreOriginalDesdeUrl(url)} ${doc.carpeta_origen || ''}`
+    .toLowerCase();
+
+  if (/n[oó]mina|nomina|payroll|recibo de salario/.test(pista)) return 'nominas';
+  if (/manual|instrucci[oó]n|datasheet|ficha t[eé]cnica/.test(pista)) return 'manuales';
+  if (/plano|planta|esquema|unifilar|p&id|pid\b/.test(pista)) return 'planos';
+  if (/\.(jpe?g|png|webp|heic|gif)$/i.test(url)) return 'fotos';
+  return null;
+}
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -54,7 +96,9 @@ export default async function (req) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const accion = body.accion === 'contar' ? 'contar' : 'clasificar';
+    const accion = body.accion === 'contar'
+      ? 'contar'
+      : body.accion === 'ubicar' ? 'ubicar' : 'clasificar';
     const ids = Array.isArray(body.ids) ? body.ids : [];
     const limite = Math.min(Math.max(Number(body.limite) || LOTE, 1), 12);
 
@@ -71,7 +115,61 @@ export default async function (req) {
       return Response.json({
         total: todos.length,
         pendientes: pendientes.length,
-        sin_archivo: pendientes.filter((d) => !(d.archivo_url_mejorado || d.archivo_url_original)).length,
+        sin_archivo: pendientes.filter((d) => !urlDocumento(d)).length,
+        sin_ubicar: todos.filter((d) => !d.modulo_documental).length,
+        reubicados: todos.filter((d) => !!d.reubicado_en).length,
+      });
+    }
+
+    // Reubicación: asigna el módulo que corresponde a cada documento ya
+    // clasificado. Es determinista (sin IA) y no copia archivos.
+    if (accion === 'ubicar') {
+      const movidos = [];
+      const sinUbicar = [];
+
+      for (const doc of todos) {
+        const destino = moduloDelDocumento(doc);
+        if (!destino) {
+          if (!doc.modulo_documental) sinUbicar.push({ id: doc.id, nombre: doc.nombre_archivo || nombreOriginalDesdeUrl(urlDocumento(doc)) });
+          continue;
+        }
+        const origen = doc.modulo_documental || 'documentos';
+        if (origen === destino) continue;
+
+        await base44.asServiceRole.entities.MaterialDocumentoOrigen.update(doc.id, {
+          modulo_documental: destino,
+          modulo_detectado: origen,
+          reubicado_en: new Date().toISOString(),
+          reubicacion_nota: doc.tipo === 'otro'
+            ? 'Ubicado por el nombre y la carpeta del archivo'
+            : `Ubicado por el tipo de documento (${doc.tipo})`,
+        });
+
+        await base44.asServiceRole.entities.ReubicacionDocumento.create({
+          documento_id: doc.id,
+          nombre_archivo: doc.nombre_archivo || nombreOriginalDesdeUrl(urlDocumento(doc)),
+          tipo_detectado: doc.tipo || 'otro',
+          modulo_origen: origen,
+          modulo_destino: destino,
+          movido: origen !== 'documentos',
+          motivo: doc.tipo === 'otro' ? 'Deducido del nombre y la carpeta del archivo' : `Tipo ${doc.tipo}`,
+          obra_id: doc.obra_id || '',
+          obra_name: doc.obra_name || '',
+          empresa_id: doc.empresa_id || '',
+          ejecutado_por: user.email,
+          ejecutado_en: new Date().toISOString(),
+        }).catch(() => {});
+
+        movidos.push({ id: doc.id, nombre: doc.nombre_archivo || '', de: origen, a: destino });
+      }
+
+      return Response.json({
+        total: todos.length,
+        revisados: todos.length,
+        movidos: movidos.length,
+        sin_ubicar: sinUbicar.length,
+        detalle: movidos.slice(0, 20),
+        ejemplos_sin_ubicar: sinUbicar.slice(0, 10),
       });
     }
 
@@ -138,8 +236,42 @@ export default async function (req) {
       if (!cambios.tipo) cambios.estado = doc.estado === 'procesado' ? 'procesado' : 'pendiente_revision';
       else cambios.estado = 'procesado';
 
+      // Ubicación: el documento va al módulo que le corresponde por su tipo real.
+      const tipoFinal = cambios.tipo || doc.tipo;
+      const destino = moduloDelDocumento({ ...doc, tipo: tipoFinal, nombre_archivo: cambios.nombre_archivo || doc.nombre_archivo });
+      const origenModulo = doc.modulo_documental || 'documentos';
+      const reubicado = !!destino && destino !== origenModulo;
+      if (destino) {
+        cambios.modulo_documental = destino;
+        if (reubicado) {
+          cambios.modulo_detectado = origenModulo;
+          cambios.reubicado_en = new Date().toISOString();
+          cambios.reubicacion_nota = `Ubicado por el tipo de documento (${tipoFinal})`;
+        }
+      } else {
+        cambios.reubicacion_nota = 'Sin datos suficientes para asignar módulo';
+      }
+
       await base44.asServiceRole.entities.MaterialDocumentoOrigen.update(doc.id, cambios);
-      return { id: doc.id, tipo: cambios.tipo || doc.tipo, confianza };
+
+      if (reubicado) {
+        await base44.asServiceRole.entities.ReubicacionDocumento.create({
+          documento_id: doc.id,
+          nombre_archivo: cambios.nombre_archivo || doc.nombre_archivo || '',
+          tipo_detectado: tipoFinal,
+          modulo_origen: origenModulo,
+          modulo_destino: destino,
+          movido: true,
+          motivo: `Tipo ${tipoFinal}`,
+          obra_id: doc.obra_id || '',
+          obra_name: doc.obra_name || '',
+          empresa_id: doc.empresa_id || '',
+          ejecutado_por: user.email,
+          ejecutado_en: new Date().toISOString(),
+        }).catch(() => {});
+      }
+
+      return { id: doc.id, tipo: tipoFinal, modulo: destino || null, reubicado, confianza };
     }));
 
     const ok = resultados.filter((r) => r.status === 'fulfilled');
@@ -152,6 +284,7 @@ export default async function (req) {
       pendientes: pendientes.length,
       procesados: lote.length,
       actualizados: ok.length,
+      reubicados: ok.filter((r) => r.value.reubicado).length,
       errores,
       restantes: Math.max(pendientes.length - lote.length, 0),
       muestras: ok.map((r) => r.value),

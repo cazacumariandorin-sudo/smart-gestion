@@ -1,0 +1,346 @@
+{
+  "name": "MovimientoBancario",
+  "type": "object",
+  "description": "Movimiento le\u00eddo de un extracto bancario, con la propuesta de conciliaci\u00f3n (n\u00f3mina, factura o ticket) y la decisi\u00f3n humana. Los movimientos de extractos privados de un trabajador se borran al cerrar su an\u00e1lisis: solo sobrevive la solicitud de recuperaci\u00f3n con la evidencia m\u00ednima.",
+  "properties": {
+    "extracto_id": {
+      "type": "string",
+      "description": "Extracto del que procede el movimiento."
+    },
+    "ambito": {
+      "type": "string",
+      "enum": [
+        "empresa",
+        "tecnico"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "empresa"
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date"
+    },
+    "concepto": {
+      "type": "string",
+      "description": "Concepto tal como figura en el extracto."
+    },
+    "contraparte": {
+      "type": "string",
+      "description": "Beneficiario u ordenante que aparece en el movimiento."
+    },
+    "referencia": {
+      "type": "string",
+      "description": "Referencia, n\u00famero de operaci\u00f3n o documento del banco."
+    },
+    "importe": {
+      "type": "number",
+      "description": "Importe en positivo."
+    },
+    "signo": {
+      "type": "string",
+      "enum": [
+        "cargo",
+        "abono"
+      ],
+      "enumColors": [
+        "red",
+        "green"
+      ],
+      "description": "cargo = dinero que sale de la cuenta; abono = dinero que entra."
+    },
+    "propuesta": {
+      "type": "object",
+      "description": "Coincidencia sugerida con un registro de la app. Nunca se da por conciliada hasta que una persona la confirma.",
+      "properties": {
+        "tipo_registro": {
+          "type": "string",
+          "enum": [
+            "nomina",
+            "factura",
+            "ticket",
+            "gasto",
+            "ninguna"
+          ],
+          "enumColors": [
+            "purple",
+            "blue",
+            "yellow",
+            "orange",
+            "gray"
+          ]
+        },
+        "registro_id": {
+          "type": "string"
+        },
+        "etiqueta": {
+          "type": "string",
+          "description": "Texto legible del registro propuesto."
+        },
+        "confianza": {
+          "type": "number",
+          "description": "Confianza de la coincidencia (0-1)."
+        },
+        "evidencia": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Datos concretos que respaldan la coincidencia (importe, fecha, nombre, n\u00famero de documento)."
+        },
+        "motivo": {
+          "type": "string",
+          "description": "Por qu\u00e9 se propone o por qu\u00e9 no hay coincidencia."
+        }
+      }
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "conciliado",
+        "descartado"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "pendiente",
+      "description": "pendiente = propuesta sin decidir; conciliado = una persona confirm\u00f3 la coincidencia; descartado = se revis\u00f3 y no corresponde."
+    },
+    "decidido_por": {
+      "type": "string"
+    },
+    "decidido_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nota_decision": {
+      "type": "string"
+    },
+    "recuperable": {
+      "type": "boolean",
+      "default": false,
+      "description": "Solo en extractos privados: el pago parece corresponder a un gasto propio del trabajador pendiente de reembolso."
+    },
+    "solicitud_id": {
+      "type": "string",
+      "description": "Solicitud de recuperaci\u00f3n creada a partir de este movimiento."
+    },
+    "empresa_id": {
+      "type": "string",
+      "description": "Empresa del extracto. Frontera de aislamiento."
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Trabajador titular en extractos privados."
+    }
+  },
+  "required": [
+    "extracto_id",
+    "fecha",
+    "importe",
+    "estado"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "propietario"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "gerencia"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "administracion"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "contabilidad"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "t\u00e9cnico"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operario"
+              }
+            }
+          ]
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "es_propietario_global": true
+              }
+            },
+            {
+              "user_condition": {
+                "role": "propietario"
+              }
+            },
+            {
+              "data.empresa_id": "{{user.data.empresa_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "gerencia"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "administracion"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "contabilidad"
+                  }
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "es_propietario_global": true
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "data.empresa_id": "{{user.data.empresa_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "gerencia"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "administracion"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "contabilidad"
+                  }
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "es_propietario_global": true
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "propietario"
+                  }
+                },
+                {
+                  "data.empresa_id": "{{user.data.empresa_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "contabilidad"
+          }
+        }
+      ]
+    }
+  }
+}
