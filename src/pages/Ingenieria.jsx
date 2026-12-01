@@ -2,14 +2,18 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
-import { Cpu, FileText, AlertTriangle, TrendingDown, RefreshCw, ChevronRight, Building2 } from 'lucide-react';
+import { Cpu, FileText, AlertTriangle, TrendingDown, RefreshCw, ChevronRight, Building2, Plus, Search } from 'lucide-react';
 import { DISCIPLINA_LABEL, SEVERIDAD_STYLE, moneda } from '@/lib/ingenieriaUtils';
 import PageHeader from '@/components/layout/PageHeader';
+import SeleccionarProyectoDialog from '@/components/ingenieria/SeleccionarProyectoDialog';
+import NuevoProyectoDialog from '@/components/ingenieria/NuevoProyectoDialog';
 
 export default function Ingenieria() {
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState(null);
   const [conciliando, setConciliando] = useState(false);
+  const [selOpen, setSelOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
 
   const { data: obras = [], isLoading } = useQuery({
     queryKey: ['ing-obras'],
@@ -51,11 +55,30 @@ export default function Ingenieria() {
     }
   };
 
+  const dialogs = (
+    <>
+      <SeleccionarProyectoDialog open={selOpen} onClose={() => setSelOpen(false)} onSelect={setSelectedId} />
+      <NuevoProyectoDialog open={newOpen} onClose={() => setNewOpen(false)} onCreated={setSelectedId} />
+    </>
+  );
+
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">Cargando proyectos…</div>;
   if (!obras.length) return (
-    <div className="p-8 text-center">
-      <Cpu className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-      <p className="text-muted-foreground">No hay proyectos de ingeniería. Marca una obra como proyecto de ingeniería para activar el módulo.</p>
+    <div>
+      <PageHeader title="Ingeniería — ObraCheck" subtitle="Auditoría técnico-económica de proyectos" icon={Cpu} />
+      <div className="p-8 text-center">
+        <Cpu className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+        <p className="text-muted-foreground">Todavía no hay proyectos de ingeniería en este espacio.</p>
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+          <button onClick={() => setSelOpen(true)} className="inline-flex items-center gap-2 border border-teal-300 bg-teal-50 text-teal-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-teal-100">
+            <Search className="w-4 h-4" /> Seleccionar obra existente
+          </button>
+          <button onClick={() => setNewOpen(true)} className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium">
+            <Plus className="w-4 h-4" /> Nuevo proyecto
+          </button>
+        </div>
+      </div>
+      {dialogs}
     </div>
   );
 
@@ -65,7 +88,20 @@ export default function Ingenieria() {
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 p-4">
         {/* Selector de proyectos */}
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase px-2">Proyectos</h3>
+          <div className="flex items-center justify-between px-2">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase">Proyectos</h3>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setSelOpen(true)} title="Seleccionar proyecto" aria-label="Seleccionar proyecto" className="p-1.5 rounded-md border border-border hover:bg-muted">
+                <Search className="w-3.5 h-3.5" />
+              </button>
+              <button onClick={() => setNewOpen(true)} title="Nuevo proyecto" aria-label="Nuevo proyecto" className="p-1.5 rounded-md bg-teal-600 text-white hover:bg-teal-700">
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+          <button onClick={() => setSelOpen(true)} className="w-full text-left text-xs px-2 py-1.5 rounded-md border border-dashed border-border text-muted-foreground hover:border-teal-300 hover:text-teal-700 transition-colors">
+            Seleccionar proyecto…
+          </button>
           {obras.map(o => (
             <button
               key={o.id}
@@ -128,6 +164,7 @@ export default function Ingenieria() {
           </div>
         </div>
       </div>
+      {dialogs}
     </div>
   );
 }

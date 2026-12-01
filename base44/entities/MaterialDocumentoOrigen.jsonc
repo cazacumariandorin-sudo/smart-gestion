@@ -17,19 +17,37 @@
         "pid_proceso",
         "esquema_hidraulico",
         "plano_planta",
-        "ficha_tecnica_equipo"
+        "ficha_tecnica_equipo",
+        "otro"
       ],
       "default": "factura",
-      "description": "Tipo de documento. Originales comerciales: factura/albaran/ticket/proforma. Módulo Ingeniería: pedido, presupuesto, listado_puntos, lista_material, esquema_conexion, pid_proceso, esquema_hidraulico, plano_planta, ficha_tecnica_equipo."
+      "description": "Tipo de documento. Originales comerciales: factura/albaran/ticket/proforma. M\u00f3dulo Ingenier\u00eda: pedido, presupuesto, listado_puntos, lista_material, esquema_conexion, pid_proceso, esquema_hidraulico, plano_planta, ficha_tecnica_equipo. otro = no se reconoce por el nombre; se archiva igualmente con extracci\u00f3n gen\u00e9rica."
     },
-    "numero_documento": { "type": "string" },
+    "nombre_archivo": {
+      "type": "string",
+      "description": "Nombre original del archivo tal como se subi\u00f3. No se renombra nunca: es la referencia para localizarlo."
+    },
+    "carpeta_origen": {
+      "type": "string",
+      "description": "Ruta de la carpeta de la que procede el archivo cuando se sube una carpeta completa (por ejemplo 'CIBA ZARAGOZA/Planos')."
+    },
+    "numero_documento": {
+      "type": "string"
+    },
     "revision": {
       "type": "string",
-      "description": "Código de revisión impreso en el documento."
+      "description": "C\u00f3digo de revisi\u00f3n impreso en el documento."
     },
-    "fecha_documento": { "type": "string", "format": "date" },
-    "proveedor_nombre": { "type": "string" },
-    "proveedor_nif": { "type": "string" },
+    "fecha_documento": {
+      "type": "string",
+      "format": "date"
+    },
+    "proveedor_nombre": {
+      "type": "string"
+    },
+    "proveedor_nif": {
+      "type": "string"
+    },
     "archivo_url_mejorado": {
       "type": "string",
       "description": "URL del archivo pre-procesado tipo CamScanner (el usado para OCR)"
@@ -38,40 +56,52 @@
       "type": "string",
       "description": "URL del archivo original sin procesar (opcional)"
     },
-    "obra_id": { "type": "string" },
-    "obra_name": { "type": "string" },
-    "operario_id": { "type": "string" },
+    "obra_id": {
+      "type": "string"
+    },
+    "obra_name": {
+      "type": "string"
+    },
+    "operario_id": {
+      "type": "string"
+    },
     "proyecto_ingenieria_id": {
       "type": "string",
-      "description": "Alias de obra_id cuando el documento pertenece a un proyecto de ingeniería."
+      "description": "Alias de obra_id cuando el documento pertenece a un proyecto de ingenier\u00eda."
     },
     "ingeniero_subido_por": {
       "type": "string",
-      "description": "Email del ingeniero que subió el documento."
+      "description": "Email del ingeniero que subi\u00f3 el documento."
     },
     "version_documento": {
       "type": "string",
-      "description": "Versión del plano/esquema."
+      "description": "Versi\u00f3n del plano/esquema."
     },
     "fecha_revision_documento": {
       "type": "string",
       "format": "date",
-      "description": "Fecha de revisión impresa en planos/esquemas."
+      "description": "Fecha de revisi\u00f3n impresa en planos/esquemas."
     },
     "estado": {
       "type": "string",
-      "enum": ["pendiente_revision", "procesado", "error", "superseded", "descartado"],
+      "enum": [
+        "pendiente_revision",
+        "procesado",
+        "error",
+        "superseded",
+        "descartado"
+      ],
       "default": "procesado",
       "description": "Estado del documento."
     },
     "datos_extraidos": {
       "type": "object",
       "additionalProperties": true,
-      "description": "JSON crudo de la extracción IA antes de partirlo en ItemLista/PartidaPedido/etc."
+      "description": "JSON crudo de la extracci\u00f3n IA antes de partirlo en ItemLista/PartidaPedido/etc."
     },
     "numero_orden_compra_cliente": {
       "type": "string",
-      "description": "Solo tipo=presupuesto: número de orden de compra del cliente."
+      "description": "Solo tipo=presupuesto: n\u00famero de orden de compra del cliente."
     },
     "presupuestos_previos_referenciados": {
       "type": "string",
@@ -94,73 +124,200 @@
       "type": "string",
       "format": "date-time"
     },
-    "conciliado_por": { "type": "string" },
-    "nota_conciliacion": { "type": "string" },
+    "conciliado_por": {
+      "type": "string"
+    },
+    "nota_conciliacion": {
+      "type": "string"
+    },
     "estado_conciliacion": {
       "type": "string",
-      "enum": ["no_conciliado", "conciliado", "conciliado_con_discrepancia"],
+      "enum": [
+        "no_conciliado",
+        "conciliado",
+        "conciliado_con_discrepancia"
+      ],
       "default": "no_conciliado"
     },
-    "discrepancia_tarea_id": { "type": "string" },
+    "discrepancia_tarea_id": {
+      "type": "string"
+    },
     "resolucion_estado": {
       "type": "string",
-      "enum": ["sin_discrepancia", "pendiente", "resuelta", "cerrada"],
+      "enum": [
+        "sin_discrepancia",
+        "pendiente",
+        "resuelta",
+        "cerrada"
+      ],
       "default": "sin_discrepancia"
     },
-    "resolucion_por": { "type": "string" },
-    "fecha_resolucion": { "type": "string", "format": "date-time" },
-    "descargado_contabilidad": { "type": "boolean", "default": false },
-    "fecha_descarga": { "type": "string", "format": "date-time" },
-    "descargado_por": { "type": "string" },
+    "resolucion_por": {
+      "type": "string"
+    },
+    "fecha_resolucion": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "descargado_contabilidad": {
+      "type": "boolean",
+      "default": false
+    },
+    "fecha_descarga": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "descargado_por": {
+      "type": "string"
+    },
     "nota_gasto_id": {
       "type": "string",
-      "description": "ID del RegistroGasto que originó este documento (enlace explícito para marcar notas de gasto ya migradas a materiales)."
+      "description": "ID del RegistroGasto que origin\u00f3 este documento (enlace expl\u00edcito para marcar notas de gasto ya migradas a materiales)."
     },
     "nota_origen_tipo": {
       "type": "string",
       "description": "Tipo de origen del documento: nota_gasto, OCR, etc."
     }
   },
-  "required": ["tipo", "fecha_documento"],
+  "required": [
+    "tipo",
+    "fecha_documento"
+  ],
   "rls": {
     "create": {
       "$or": [
-        { "user_condition": { "role": "admin" } },
-        { "user_condition": { "role": "propietario" } },
-        { "user_condition": { "role": "gerencia" } },
-        { "user_condition": { "role": "administracion" } },
-        { "user_condition": { "role": "director_comercial" } },
-        { "user_condition": { "role": "jefe_obra" } },
-        { "user_condition": { "role": "ingeniero" } }
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "jefe_obra"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
       ]
     },
     "read": {
       "$or": [
-        { "user_condition": { "role": "admin" } },
-        { "user_condition": { "role": "propietario" } },
-        { "user_condition": { "role": "gerencia" } },
-        { "user_condition": { "role": "administracion" } },
-        { "user_condition": { "role": "director_comercial" } },
-        { "user_condition": { "role": "jefe_obra" } },
-        { "user_condition": { "role": "contabilidad" } },
-        { "user_condition": { "role": "ingeniero" } }
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "jefe_obra"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "contabilidad"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
       ]
     },
     "update": {
       "$or": [
-        { "user_condition": { "role": "admin" } },
-        { "user_condition": { "role": "propietario" } },
-        { "user_condition": { "role": "gerencia" } },
-        { "user_condition": { "role": "administracion" } },
-        { "user_condition": { "role": "director_comercial" } },
-        { "user_condition": { "role": "jefe_obra" } },
-        { "user_condition": { "role": "ingeniero" } }
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gerencia"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "administracion"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "director_comercial"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "jefe_obra"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "ingeniero"
+          }
+        }
       ]
     },
     "delete": {
       "$or": [
-        { "user_condition": { "role": "admin" } },
-        { "user_condition": { "role": "propietario" } }
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "propietario"
+          }
+        }
       ]
     }
   }

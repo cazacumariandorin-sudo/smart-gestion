@@ -446,6 +446,38 @@ const fichaTecnicaSchema = {
   required: ['equipo_tipo', 'especificacion_clave'],
 };
 
+const otroPrompt = `Eres un sistema OCR de documentación técnica de proyectos de instalaciones.
+No sabes de antemano qué documento es: identifícalo por su contenido y describe lo que hay.
+Devuelve SOLO un JSON con esta estructura:
+{
+  "numero_documento": "número, código o referencia del documento; cadena vacía si no aparece",
+  "fecha_documento": "AAAA-MM-DD si figura; cadena vacía si no",
+  "proveedor": "empresa emisora o fabricante; cadena vacía si no aparece",
+  "tipo_documento_inferido": "plano|esquema|ficha_tecnica|listado|memoria|presupuesto|pedido|factura|albaran|otro",
+  "resumen": "2-4 líneas sobre qué contiene el documento",
+  "confianza": "alta|media|baja",
+  "ocr_raw": "transcripción del texto visible"
+}
+
+Instrucciones estrictas:
+- NO inventes números, fechas ni referencias: si no están impresos, cadena vacía.
+- No extraigas partidas, listados ni líneas de material: eso lo hacen los tipos específicos.
+- ocr_raw es la transcripción literal del texto visible, sin interpretar.`;
+
+const otroSchema = {
+  type: 'object',
+  properties: {
+    numero_documento: { type: 'string' },
+    fecha_documento: { type: 'string' },
+    proveedor: { type: 'string' },
+    tipo_documento_inferido: { type: 'string' },
+    resumen: { type: 'string' },
+    confianza: { type: 'string', enum: ['alta', 'media', 'baja'] },
+    ocr_raw: { type: 'string' },
+  },
+  required: ['resumen'],
+};
+
 export const OCR_CONFIG: Record<string, OCRConfig> = {
   listado_puntos: { label: 'Listado de puntos', prompt: listadoPuntosPrompt, schema: listadoPuntosSchema, roles: ROLES_INGENIERIA, deriva: true },
   lista_material: { label: 'Lista de material (proceso)', prompt: listadoPuntosPrompt, schema: listadoPuntosSchema, roles: ROLES_INGENIERIA, deriva: true },
@@ -458,6 +490,7 @@ export const OCR_CONFIG: Record<string, OCRConfig> = {
   proforma: { label: 'Proforma', prompt: facturaMaterialesPrompt, schema: facturaMaterialesSchema, roles: ROLES_FACTURA, deriva: false },
   pedido: { label: 'Pedido', prompt: facturaMaterialesPrompt, schema: facturaMaterialesSchema, roles: ROLES_FACTURA, deriva: false },
   presupuesto: { label: 'Presupuesto', prompt: facturaMaterialesPrompt, schema: facturaMaterialesSchema, roles: ROLES_FACTURA, deriva: false },
+  otro: { label: 'Documento sin clasificar', prompt: otroPrompt, schema: otroSchema, roles: ROLES_INGENIERIA, deriva: false },
 };
 
 /**

@@ -47,3 +47,44 @@ export function detectTipo(name = '') {
   for (const [k, re] of TIPO_KEYS) if (re.test(base)) return k;
   return null;
 }
+
+// Categoría segura cuando el nombre no dice nada: el archivo se archiva igual.
+export const TIPO_POR_DEFECTO = 'otro';
+
+export const TIPO_LABEL = {
+  listado_puntos: 'Listado de puntos',
+  lista_material: 'Lista de material',
+  esquema_conexion: 'Esquema de conexión',
+  pid_proceso: 'P&ID de proceso',
+  ficha_tecnica_equipo: 'Ficha técnica',
+  plano_planta: 'Plano de planta',
+  presupuesto: 'Presupuesto',
+  pedido: 'Pedido',
+  factura: 'Factura',
+  albaran: 'Albarán',
+  proforma: 'Proforma',
+  otro: 'Sin clasificar',
+};
+
+// Clasificación determinista de un archivo por su nombre. No inventa: si no hay
+// coincidencia devuelve 'otro'.
+export function clasificarArchivo(name = '') {
+  const tipo = detectTipo(name);
+  return { tipo: tipo || TIPO_POR_DEFECTO, detectado: !!tipo, revision: detectRevision(name) };
+}
+
+// Ruta de la carpeta de origen de un archivo elegido con selección de carpeta.
+export function carpetaDeArchivo(file) {
+  const rel = file?.webkitRelativePath || '';
+  if (!rel) return '';
+  const partes = rel.split('/');
+  partes.pop();
+  return partes.join('/');
+}
+
+// Recuento de archivos por categoría deducida (para el resumen previo a subir).
+export function resumenTiposArchivos(files = []) {
+  const m = {};
+  files.forEach(f => { const { tipo } = clasificarArchivo(f.name); m[tipo] = (m[tipo] || 0) + 1; });
+  return Object.entries(m).sort((a, b) => b[1] - a[1]);
+}

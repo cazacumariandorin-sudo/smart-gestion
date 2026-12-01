@@ -6,7 +6,8 @@ import { Upload, FileText, Loader2, CheckCircle2, AlertCircle, RefreshCw, Sparkl
 import ProyectoSelector from '@/components/ingenieria/ProyectoSelector';
 import { useIngenieriaProyectos } from '@/components/ingenieria/ProyectoSelector';
 import PageHeader from '@/components/layout/PageHeader';
-import { detectRevision, matchObra, detectTipo } from '@/lib/ingenieriaFilename';
+import { detectRevision, matchObra, detectTipo, clasificarArchivo, resumenTiposArchivos, TIPO_LABEL } from '@/lib/ingenieriaFilename';
+import SubidaPorCarpeta from '@/components/ingenieria/SubidaPorCarpeta';
 import { calcularHash, detectarDuplicado, diffDatos, DiffList } from '@/lib/ingenieriaDiff.jsx';
 import DocumentoCard from '@/components/ingenieria/DocumentoCard';
 import InformesTecnicosPresupuesto from '@/components/presupuestos/InformesTecnicosPresupuesto';
@@ -43,7 +44,6 @@ export default function IngenieriaDocumentos() {
   const [precisionMsg, setPrecisionMsg] = useState('');
   const [precisionDiff, setPrecisionDiff] = useState(null);
   const [loteFiles, setLoteFiles] = useState([]);
-  const [loteTipo, setLoteTipo] = useState('listado_puntos');
   const [loteEstado, setLoteEstado] = useState('idle'); // idle | subiendo | ok | error
   const [loteResultado, setLoteResultado] = useState(null);
   const [loteError, setLoteError] = useState('');
@@ -57,14 +57,13 @@ export default function IngenieriaDocumentos() {
       for (const file of loteFiles) {
         try {
           const up = await base44.integrations.Core.UploadPublicFile({ file });
-          const detTipo = detectTipo(file.name);
-          const detRev = detectRevision(file.name);
-          const tipoFinal = detTipo || loteTipo;
+          const cls = clasificarArchivo(file.name);
           await base44.entities.MaterialDocumentoOrigen.create({
-            tipo: tipoFinal,
+            tipo: cls.tipo,
             proyecto_ingenieria_id: effectiveObraId,
             obra_id: effectiveObraId,
-            revision: detRev || '',
+            revision: cls.revision || '',
+            nombre_archivo: file.name,
             fecha_documento: new Date().toISOString().slice(0, 10),
             estado: 'pendiente_revision',
             archivo_url_mejorado: up.file_url,
@@ -325,19 +324,20 @@ export default function IngenieriaDocumentos() {
               <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">{pendientes.length} pendiente(s) de procesar</span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">Sube varios archivos a la vez; se guardan como <strong>pendiente de revisión</strong> y el procesamiento OCR los procesa automáticamente cada 5 min (o pulsa «Procesar ahora»).</p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Tipo por defecto (si no se detecta del nombre)</label>
-              <select value={loteTipo} onChange={e => setLoteTipo(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm mt-1 min-h-[40px]">
-                {Object.entries(TIPO_OCR).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
-            </div>
-            <div className="md:col-span-2">
-              <label className="text-xs font-medium text-muted-foreground">Archivos (multiples)</label>
-              <input type="file" multiple accept="image/*,application/pdf" onChange={e => setLoteFiles(Array.from(e.target.files || []))} className="w-full text-sm mt-1" />
-              {loteFiles.length > 0 && <div className="text-xs text-muted-foreground mt-1">{loteFiles.length} archivo(s) seleccionado(s)</div>}
-            </div>
+          <p className="text-xs text-muted-foreground">Sube varios archivos a la vez; cada uno <strong>conserva su nombre original</strong>, su categoría se deduce del nombre y se guardan como <strong>pendiente de revisión</strong>. El OCR los procesa automáticamente cada 5 min (o pulsa «Procesar ahora»).</p>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Archivos (múltiples)</label>
+            <input type="file" multiple accept="image/*,application/pdf" onChange={e => setLoteFiles(Array.from(e.target.files || []))} className="w-full text-sm mt-1" />
+            {loteFiles.length > 0 && (
+              <div className="mt-1.5 space-y-1">
+                <div className="text-xs text-muted-foreground">{loteFiles.length} archivo(s) · clasificación automática</div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {resumenTiposArchivos(loteFiles).map(([t, n]) => (
+                    <span key={t} className="text-[11px] px-1.5 py-0.5 rounded border border-teal-200 bg-teal-50 text-teal-700">{TIPO_LABEL[t] || t}: {n}</span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button onClick={subirLote} disabled={!effectiveObraId || loteFiles.length === 0 || loteEstado === 'subiendo'} className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
@@ -356,6 +356,10 @@ export default function IngenieriaDocumentos() {
             </div>
           )}
           {loteError && <div className="text-xs text-red-700 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />{loteError}</div>}
+        </div>
+
+        <div className="lg:col-span-2">
+          <SubidaPorCarpeta obraId={effectiveObraId} onSubido={() => qc.invalidateQueries({ queryKey: ['ing-docs', effectiveObraId] })} />
         </div>
 
         <div className="bg-card border border-border rounded-xl">

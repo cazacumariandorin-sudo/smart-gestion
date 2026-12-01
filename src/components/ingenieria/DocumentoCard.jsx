@@ -45,7 +45,12 @@ export default function DocumentoCard({ doc, onReprocesar, reprocesando }) {
         <span className={`text-xs px-1.5 py-0.5 rounded ${doc.estado === 'superseded' ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>{doc.estado}</span>
         {datos.confianza && <span className={`text-xs px-1.5 py-0.5 rounded border ${confianzaColor(datos.confianza)}`}>conf. {datos.confianza}</span>}
       </div>
-      <div className="text-sm mt-1 font-medium">{doc.numero_documento || doc.proveedor_nombre || 'Documento sin número'}</div>
+      <div className="text-sm mt-1 font-medium">{doc.numero_documento || doc.nombre_archivo || doc.proveedor_nombre || 'Documento sin número'}</div>
+      {doc.nombre_archivo && (
+        <div className="text-xs text-muted-foreground truncate" title={doc.nombre_archivo}>
+          {doc.nombre_archivo}{doc.carpeta_origen ? ` · ${doc.carpeta_origen}` : ''}
+        </div>
+      )}
       <div className="text-xs text-muted-foreground">{doc.fecha_documento} · {doc.lineas_count || 0} líneas{doc.ingeniero_subido_por ? ` · subido por ${doc.ingeniero_subido_por}` : ''}</div>
 
       <div className="flex items-center gap-2 mt-2 flex-wrap">
