@@ -119,7 +119,7 @@ export default function EmpresasConsolaTab() {
   };
 
   const entrar = (emp) => {
-    entrarEmpresa(emp.id);
+    entrarEmpresa(emp);
     navigate('/');
   };
 
@@ -242,7 +242,7 @@ export default function EmpresasConsolaTab() {
 
                 <div className="mt-auto flex gap-2">
                   <Button size="sm" onClick={() => entrar(emp)} className="flex-1">
-                    <LogIn className="h-3.5 w-3.5" /> {abierta ? 'Abierto · ir' : 'Entrar y editar'}
+                    <LogIn className="h-3.5 w-3.5" /> {abierta ? 'Abierto · ir al panel' : 'Abrir panel general'}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => abrirPlan(emp)}>
                     <Settings2 className="h-3.5 w-3.5" /> Plan

@@ -55,6 +55,8 @@ export function EmpresaActivaProvider({ children }) {
         || empresas.find((e) => e.es_principal)
         || empresas[0]
         || null;
+      // La lista de empresas aún no ha llegado: no se borra la empresa abierta.
+      if (!elegida && empresas.length === 0) return;
       setEmpresaActiva(elegida);
       setActiva(elegida ? { id: elegida.id, nombre: elegida.nombre } : null);
       return;
@@ -75,14 +77,21 @@ export function EmpresaActivaProvider({ children }) {
     setActiva(elegida ? { id: elegida.id, nombre: elegida.nombre } : null);
   }, [empresas]);
 
-  /** El propietario abre el espacio de una empresa sin cambiar su cuenta. */
-  const entrarEmpresa = useCallback((id) => {
-    const elegida = empresas.find((e) => e.id === id) || null;
-    if (!elegida) return;
+  /**
+   * El propietario abre el espacio de una empresa sin cambiar su cuenta.
+   * Acepta el id o la propia ficha de la empresa: así funciona aunque la lista
+   * del contexto todavía no haya cargado.
+   */
+  const entrarEmpresa = useCallback((empresaOId) => {
+    const id = typeof empresaOId === 'string' ? empresaOId : empresaOId?.id;
+    if (!id) return;
+    const elegida = empresas.find((e) => e.id === id)
+      || (typeof empresaOId === 'object' ? empresaOId : null)
+      || { id, nombre: '' };
     setModoConsola(false);
     setModoConsolaState(false);
     setEmpresaActiva(elegida);
-    setActiva({ id: elegida.id, nombre: elegida.nombre });
+    setActiva({ id: elegida.id, nombre: elegida.nombre || '' });
   }, [empresas]);
 
   /** Vuelve a la consola: sin empresa abierta y sin recordar la anterior. */

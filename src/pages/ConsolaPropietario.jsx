@@ -18,7 +18,7 @@ export default function ConsolaPropietario() {
     <div className="p-4 space-y-4">
       <PageHeader
         title="Consola del propietario"
-        subtitle="Empresas, planes, contenido comercial y solicitudes de clientes"
+        subtitle="Elige una empresa para abrir su panel general · planes, contenido comercial y solicitudes"
       />
 
       <Tabs defaultValue="empresas" className="space-y-4">
