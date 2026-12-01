@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Sparkles, Loader2, CheckCircle2, AlertCircle, FolderInput } from 'lucide-react';
 import { toast } from 'sonner';
 
 const LOTE = 10;
@@ -18,6 +18,7 @@ export default function ClasificacionIAPanel() {
   const [estado, setEstado] = useState(null); // { total, pendientes, sin_archivo }
   const [cargando, setCargando] = useState(true);
   const [ejecutando, setEjecutando] = useState(false);
+  const [ubicando, setUbicando] = useState(false);
   const [progreso, setProgreso] = useState(null); // { hechos, total, errores }
   const [error, setError] = useState('');
 
@@ -63,6 +64,26 @@ export default function ClasificacionIAPanel() {
     }
   };
 
+  // Asigna a cada documento el módulo que le corresponde (planos, manuales,
+  // fotos, nóminas, gastos, ingeniería) sin volver a leer los archivos.
+  const ubicar = async () => {
+    setUbicando(true);
+    setError('');
+    try {
+      const res = await base44.functions.invoke('clasificarDocumentacionIA', { accion: 'ubicar' });
+      const d = res.data || {};
+      toast.success('Documentación organizada', {
+        description: `${d.movidos || 0} documento(s) movidos a su módulo${d.sin_ubicar ? ` · ${d.sin_ubicar} sin datos para ubicar` : ''}`,
+      });
+      ['ing-docs', 'drawings-ing-docs', 'manuales-ing-docs'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
+      await cargarEstado();
+    } catch (e) {
+      setError(e?.response?.data?.error || e.message || 'No se pudo organizar la documentación');
+    } finally {
+      setUbicando(false);
+    }
+  };
+
   const pct = progreso && progreso.total > 0 ? Math.round((progreso.hechos / progreso.total) * 100) : 0;
 
   return (
@@ -74,7 +95,7 @@ export default function ClasificacionIAPanel() {
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold text-sm">Clasificación automática de documentación</h3>
           <p className="text-xs text-muted-foreground">
-            Analiza con IA todos los documentos guardados en la app y corrige el tipo, el número, la revisión, la fecha, el proveedor y el nombre original del archivo.
+            Analiza con IA todos los documentos guardados y corrige el tipo, el número, la revisión, la fecha, el proveedor y el nombre. Además comprueba si cada documento está en su módulo (planos, manuales, fotos, nóminas, gastos, ingeniería) y lo mueve al que le corresponde.
           </p>
         </div>
       </div>
@@ -90,6 +111,12 @@ export default function ClasificacionIAPanel() {
             </span>
             {estado.sin_archivo > 0 && (
               <span className="px-2 py-0.5 rounded border border-border bg-muted text-muted-foreground">{estado.sin_archivo} sin archivo</span>
+            )}
+            <span className="px-2 py-0.5 rounded border border-border bg-muted text-muted-foreground">
+              {estado.reubicados || 0} reubicado(s)
+            </span>
+            {estado.sin_ubicar > 0 && (
+              <span className="px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800">{estado.sin_ubicar} sin ubicar</span>
             )}
           </>
         ) : null}
@@ -110,6 +137,10 @@ export default function ClasificacionIAPanel() {
         <Button size="sm" onClick={clasificar} disabled={ejecutando || cargando || !estado?.pendientes} className="gap-1.5">
           {ejecutando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           {ejecutando ? 'Clasificando…' : `Clasificar ${estado?.pendientes || 0} documento(s)`}
+        </Button>
+        <Button size="sm" variant="outline" onClick={ubicar} disabled={ubicando || cargando} className="gap-1.5">
+          {ubicando ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderInput className="w-4 h-4" />}
+          {ubicando ? 'Organizando…' : 'Revisar ubicación por módulos'}
         </Button>
         {!ejecutando && estado?.pendientes === 0 && (
           <span className="text-xs text-emerald-700 inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> No queda nada por clasificar</span>

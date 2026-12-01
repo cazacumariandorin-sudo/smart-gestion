@@ -127,6 +127,7 @@ export const HUBS = [
       { label: 'Facturas borrador', path: '/facturas-borrador', icon: FileText, module: 'facturas-borrador' },
       { label: 'Alta Materiales (OCR)', path: '/materiales-ocr', icon: PackageOpen, module: 'notas-gastos' },
       { label: 'Contabilidad', path: '/contabilidad', icon: ClipboardCheck, module: 'contabilidad' },
+      { label: 'Conciliación bancaria', path: '/conciliacion-bancaria', icon: Banknote, module: 'notas-gastos' },
       { label: 'Datos sensibles', path: '/datos-sensibles', icon: Lock, module: 'users' },
     ],
   },

@@ -91,6 +91,7 @@ const MaterialPendiente = lazy(() => import('./pages/MaterialPendiente'));
 const MaterialesOcr = lazy(() => import('./pages/MaterialesOcr'));
 const FotosContabilidad = lazy(() => import('./pages/FotosContabilidad'));
 const Contabilidad = lazy(() => import('./pages/Contabilidad'));
+const ConciliacionBancaria = lazy(() => import('./pages/ConciliacionBancaria'));
 const Ingenieria = lazy(() => import('./pages/Ingenieria'));
 const IngenieriaImplementacion = lazy(() => import('./pages/IngenieriaImplementacion'));
 const IngenieriaDiscrepancias = lazy(() => import('./pages/IngenieriaDiscrepancias'));
@@ -302,6 +303,7 @@ function AnimatedRoutes() {
             <Route path="/materiales-ocr" element={<ProtectedRoute module="notas-gastos"><Suspense fallback={<PageLoader />}><MaterialesOcr /></Suspense></ProtectedRoute>} />
             <Route path="/fotos-contabilidad" element={<ProtectedRoute module="notas-gastos"><Suspense fallback={<PageLoader />}><FotosContabilidad /></Suspense></ProtectedRoute>} />
             <Route path="/contabilidad" element={<ProtectedRoute module="contabilidad"><Suspense fallback={<PageLoader />}><Contabilidad /></Suspense></ProtectedRoute>} />
+            <Route path="/conciliacion-bancaria" element={<ProtectedRoute module="notas-gastos"><Suspense fallback={<PageLoader />}><ConciliacionBancaria /></Suspense></ProtectedRoute>} />
             <Route path="/conciliacion" element={<Navigate to="/contabilidad" replace />} />
             <Route path="/ingenieria" element={<ProtectedRoute module="ingenieria"><Suspense fallback={<PageLoader />}><Ingenieria /></Suspense></ProtectedRoute>} />
             <Route path="/ingenieria/implementacion" element={<ProtectedRoute module="ingenieria"><Suspense fallback={<PageLoader />}><IngenieriaImplementacion /></Suspense></ProtectedRoute>} />

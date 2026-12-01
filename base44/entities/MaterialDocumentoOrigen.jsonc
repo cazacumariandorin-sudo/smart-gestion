@@ -49,7 +49,7 @@
         "yellow",
         "gray",
         "green",
-        "orange"
+        "yellow"
       ],
       "default": "documentos",
       "description": "M\u00f3dulo de la app en el que se muestra el documento. Lo asigna la clasificaci\u00f3n autom\u00e1tica seg\u00fan el tipo real; el archivo no se copia ni se mueve de sitio."

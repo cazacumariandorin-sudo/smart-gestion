@@ -114,8 +114,7 @@ export default async function (req) {
       return Response.json({ error: 'El extracto no tiene archivo' }, { status: 400 });
     }
 
-    const empresaId = extracto.empresa_id || user.data?.empresa_id || '';
-    const empresaNombre = extracto.empresa_nombre || user.data?.empresa_nombre || '';
+    const empresaId = extracto.empresa_id || user.empresa_id || '';
 
     await base44.asServiceRole.entities.ExtractoBancario.update(extractoId, { estado: 'analizando', error: '' });
 

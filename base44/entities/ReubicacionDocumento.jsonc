@@ -33,7 +33,7 @@
         "yellow",
         "gray",
         "green",
-        "orange"
+        "yellow"
       ],
       "description": "M\u00f3dulo en el que estaba el documento antes de clasificarlo."
     },
@@ -55,7 +55,7 @@
         "yellow",
         "gray",
         "green",
-        "orange"
+        "yellow"
       ],
       "description": "M\u00f3dulo al que se ha movido el documento."
     },
@@ -66,7 +66,7 @@
     },
     "motivo": {
       "type": "string",
-      "description": "Motivo de la reubicaci\u00f3n o de no poder reubicar."
+      "description": "Motivo de la reubicaci\u00f3n."
     },
     "obra_id": {
       "type": "string"

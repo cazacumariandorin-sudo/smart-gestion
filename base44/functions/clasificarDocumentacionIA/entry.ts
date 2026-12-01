@@ -40,7 +40,7 @@ const MODULO_POR_TIPO = {
   ticket: 'gastos',
   proforma: 'gastos',
   pedido: 'gastos',
-  presupuesto: 'gastos',
+  presupuesto: 'documentos',
   listado_puntos: 'ingenieria',
   lista_material: 'ingenieria',
 };
@@ -73,15 +73,19 @@ function urlDocumento(doc) {
  */
 function moduloDelDocumento(doc) {
   const porTipo = MODULO_POR_TIPO[doc.tipo];
-  if (porTipo) return porTipo;
-
   const url = urlDocumento(doc);
   const pista = `${doc.nombre_archivo || nombreOriginalDesdeUrl(url)} ${doc.carpeta_origen || ''}`
     .toLowerCase();
 
+  // Un tipo técnico ya clasificado manda sobre el nombre.
+  if (porTipo && porTipo !== 'gastos') return porTipo;
+
+  // Nóminas, manuales y planos se reconocen por el nombre aunque el tipo sea comercial.
   if (/n[oó]mina|nomina|payroll|recibo de salario/.test(pista)) return 'nominas';
   if (/manual|instrucci[oó]n|datasheet|ficha t[eé]cnica/.test(pista)) return 'manuales';
-  if (/plano|planta|esquema|unifilar|p&id|pid\b/.test(pista)) return 'planos';
+  if (/plano|planta|esquema|unifilar|p&id|disposici[oó]n|\bdisp\b|secci[oó]n|alzado/.test(pista)) return 'planos';
+
+  if (porTipo === 'gastos') return 'gastos';
   if (/\.(jpe?g|png|webp|heic|gif)$/i.test(url)) return 'fotos';
   return null;
 }
@@ -126,6 +130,9 @@ export default async function (req) {
     if (accion === 'ubicar') {
       const movidos = [];
       const sinUbicar = [];
+      const cambios = [];
+      const trazas = [];
+      const ahora = new Date().toISOString();
 
       for (const doc of todos) {
         const destino = moduloDelDocumento(doc);
@@ -136,31 +143,40 @@ export default async function (req) {
         const origen = doc.modulo_documental || 'documentos';
         if (origen === destino) continue;
 
-        await base44.asServiceRole.entities.MaterialDocumentoOrigen.update(doc.id, {
+        cambios.push({
+          id: doc.id,
           modulo_documental: destino,
           modulo_detectado: origen,
-          reubicado_en: new Date().toISOString(),
+          reubicado_en: ahora,
           reubicacion_nota: doc.tipo === 'otro'
             ? 'Ubicado por el nombre y la carpeta del archivo'
             : `Ubicado por el tipo de documento (${doc.tipo})`,
         });
 
-        await base44.asServiceRole.entities.ReubicacionDocumento.create({
+        trazas.push({
           documento_id: doc.id,
           nombre_archivo: doc.nombre_archivo || nombreOriginalDesdeUrl(urlDocumento(doc)),
           tipo_detectado: doc.tipo || 'otro',
           modulo_origen: origen,
           modulo_destino: destino,
-          movido: origen !== 'documentos',
+          movido: true,
           motivo: doc.tipo === 'otro' ? 'Deducido del nombre y la carpeta del archivo' : `Tipo ${doc.tipo}`,
           obra_id: doc.obra_id || '',
           obra_name: doc.obra_name || '',
           empresa_id: doc.empresa_id || '',
           ejecutado_por: user.email,
-          ejecutado_en: new Date().toISOString(),
-        }).catch(() => {});
+          ejecutado_en: ahora,
+        });
 
         movidos.push({ id: doc.id, nombre: doc.nombre_archivo || '', de: origen, a: destino });
+      }
+
+      // Por lotes para no agotar el tiempo de la función.
+      for (let i = 0; i < cambios.length; i += 200) {
+        await base44.asServiceRole.entities.MaterialDocumentoOrigen.bulkUpdate(cambios.slice(i, i + 200));
+      }
+      for (let i = 0; i < trazas.length; i += 200) {
+        await base44.asServiceRole.entities.ReubicacionDocumento.bulkCreate(trazas.slice(i, i + 200));
       }
 
       return Response.json({
