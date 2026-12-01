@@ -11,7 +11,7 @@ import SubidaPorCarpeta from '@/components/ingenieria/SubidaPorCarpeta';
 import { calcularHash, detectarDuplicado, diffDatos, DiffList } from '@/lib/ingenieriaDiff.jsx';
 import DocumentoCard from '@/components/ingenieria/DocumentoCard';
 import InformesTecnicosPresupuesto from '@/components/presupuestos/InformesTecnicosPresupuesto';
-import { manualToIngDocShape } from '@/lib/documentosUnificados';
+import { manualToIngDocShape, drawingToIngDocShape } from '@/lib/documentosUnificados';
 import { Eye, Download, BookOpen } from 'lucide-react';
 
 const TIPO_OCR = {
@@ -110,6 +110,13 @@ export default function IngenieriaDocumentos() {
     enabled: !!effectiveObraId,
   });
   const manualesShapes = (manualesDoc || []).map(manualToIngDocShape);
+  // Planos subidos en Documental/Planos (Drawing), visibles también aquí
+  const { data: planosDoc = [] } = useQuery({
+    queryKey: ['ing-docs-planos', effectiveObraId],
+    queryFn: async () => effectiveObraId ? base44.entities.Drawing.filter({ obra_id: effectiveObraId }, '-date', 100) : [],
+    enabled: !!effectiveObraId,
+  });
+  const planosShapes = (planosDoc || []).map(drawingToIngDocShape);
 
   const pendientes = documentos.filter(d => d.estado === 'pendiente_revision');
 
@@ -381,7 +388,35 @@ export default function IngenieriaDocumentos() {
             </div>
           )}
           <div className="divide-y divide-border max-h-[60vh] overflow-y-auto">
-            {documentos.length === 0 && manualesShapes.length === 0 && <div className="p-4 text-sm text-muted-foreground">Sin documentos.</div>}
+            {documentos.length === 0 && manualesShapes.length === 0 && planosShapes.length === 0 && <div className="p-4 text-sm text-muted-foreground">Sin documentos.</div>}
+            {planosShapes.length > 0 && (
+              <div className="bg-violet-50/40 border-b border-violet-100">
+                <div className="px-3 py-2 flex items-center gap-1.5 text-xs font-semibold text-violet-700">
+                  <FileText className="w-3.5 h-3.5" /> Planos del proyecto (desde Documental/Planos) · {planosShapes.length}
+                </div>
+                {planosShapes.map(p => (
+                  <div key={p.id} className="px-3 py-2 flex items-center gap-2 text-xs hover:bg-violet-50 transition-colors">
+                    <FileText className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{p.numero_documento}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {p.categoria}{p.fecha_documento ? ` · ${p.fecha_documento}` : ''}{p.revision ? ` · rev ${p.revision}` : ''}
+                      </p>
+                    </div>
+                    {p.archivo_url_mejorado && (
+                      <div className="flex gap-1 shrink-0">
+                        <a href={p.archivo_url_mejorado} target="_blank" rel="noopener noreferrer" title="Ver">
+                          <button className="p-1.5 rounded hover:bg-violet-100"><Eye className="w-3.5 h-3.5 text-violet-600" /></button>
+                        </a>
+                        <a href={p.archivo_url_mejorado} download={p.numero_documento || 'plano'} title="Descargar">
+                          <button className="p-1.5 rounded hover:bg-violet-100"><Download className="w-3.5 h-3.5 text-muted-foreground" /></button>
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {manualesShapes.length > 0 && (
               <div className="bg-blue-50/40 border-b border-blue-100">
                 <div className="px-3 py-2 flex items-center gap-1.5 text-xs font-semibold text-blue-700">

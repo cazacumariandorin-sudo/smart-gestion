@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { Plus, Search, Pencil, Trash2, FileImage, Upload, Loader2, Save, ExternalLink, File, FileText, Link2, AlertTriangle, EyeOff, Eye } from 'lucide-react';
 import ReasignarDocModal from '@/components/documentos/ReasignarDocModal';
 import ClientObraTree from '@/components/documentos/ClientObraTree';
+import { TIPOS_ING_PARA_PLANOS, ingDocToDrawingShape } from '@/lib/documentosUnificados';
 import { useObrasActivasMap, esItemVisible } from '@/hooks/useObrasActivasMap';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,7 +94,10 @@ export default function Drawings() {
   const isOwnDoc = (d) => !!d?.created_by && d.created_by === user?.email;
   const canDelete = (d) => isAdmin || isJefeObra || isGerencia || isOwnDoc(d);
 
-  const onRefresh = useCallback(() => qc.invalidateQueries({ queryKey: ['drawings'] }), [qc]);
+  const onRefresh = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ['drawings'] });
+    qc.invalidateQueries({ queryKey: ['drawings-ing-docs'] });
+  }, [qc]);
   const { pullDistance, refreshing } = usePullToRefresh(onRefresh);
   const [search, setSearch] = useState('');
   const [clientFilter, setClientFilter] = useState('all');
@@ -115,7 +119,18 @@ export default function Drawings() {
   const { data: obras = [] } = useQuery({ queryKey: ['obras_drawings'], queryFn: () => base44.entities.Obra.list('name', 200) });
   const { data: solarObras = [] } = useQuery({ queryKey: ['solar_obras_drawings'], queryFn: () => base44.entities.SolarObra.list('name', 200) });
   const todasObras = useMemo(() => [...obras.map(o => ({ id: o.id, name: o.name, client_id: o.client_id, client_name: o.client_name })), ...solarObras.map(o => ({ id: o.id, name: o.name, client_id: o.client_id, client_name: o.client_name }))].sort((a,b) => a.name.localeCompare(b.name)), [obras, solarObras]);
-  const uniqueYears = useMemo(() => [...new Set(drawings.map(d => d.date?.split('-')[0]).filter(Boolean))].sort((a, b) => b - a), [drawings]);
+  const obrasById = useMemo(() => Object.fromEntries(todasObras.map(o => [o.id, o])), [todasObras]);
+  // Planos subidos en Ingeniería: se listan aquí con el mismo archivo, sin duplicar registros.
+  const { data: ingDocs = [] } = useQuery({
+    queryKey: ['drawings-ing-docs'],
+    queryFn: async () => {
+      const res = await base44.functions.invoke('listarDocumentosIngenieria', {});
+      return (res.data?.documentos || []).filter(d => TIPOS_ING_PARA_PLANOS[d.tipo]);
+    },
+  });
+  const ingDocsShapes = useMemo(() => ingDocs.map(d => ingDocToDrawingShape(d, obrasById)), [ingDocs, obrasById]);
+  const allDocs = useMemo(() => [...drawings, ...ingDocsShapes], [drawings, ingDocsShapes]);
+  const uniqueYears = useMemo(() => [...new Set(allDocs.map(d => d.date?.split('-')[0]).filter(Boolean))].sort((a, b) => b - a), [allDocs]);
 
   const createM = useMutation({ mutationFn: d => base44.entities.Drawing.create(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ['drawings'] }); close_(); }, onError: (e) => showMutationError(e, 'subir') });
   const updateM = useMutation({ mutationFn: ({ id, d }) => base44.entities.Drawing.update(id, d), onSuccess: () => { qc.invalidateQueries({ queryKey: ['drawings'] }); close_(); }, onError: (e) => showMutationError(e, 'guardar') });
@@ -153,7 +168,7 @@ export default function Drawings() {
     else createM.mutate(form);
   };
 
-  const filtered = useMemo(() => drawings.filter(d => {
+  const filtered = useMemo(() => allDocs.filter(d => {
     const q = search.toLowerCase();
     const matchQ = !search || d.title?.toLowerCase().includes(q) || d.reference?.toLowerCase().includes(q) || d.obra_name?.toLowerCase().includes(q);
     const matchC = clientFilter === 'all' || d.client_id === clientFilter;
@@ -161,7 +176,7 @@ export default function Drawings() {
     const matchY = yearFilter === 'all' || d.date?.startsWith(yearFilter);
     const matchActiva = esItemVisible(d, obrasMap, mostrarInactivas);
     return matchQ && matchC && matchO && matchY && matchActiva;
-  }), [drawings, search, clientFilter, obraFilter, yearFilter, obrasMap, mostrarInactivas]);
+  }), [allDocs, search, clientFilter, obraFilter, yearFilter, obrasMap, mostrarInactivas]);
 
   // Group by client → project (con flag activo por obra)
   const grouped = useMemo(() => {
@@ -188,7 +203,7 @@ export default function Drawings() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             <FileImage className="w-7 h-7 text-primary" /> Planos y Documentos
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">{filtered.length} documentos</p>
+          <p className="text-sm text-muted-foreground mt-1">{filtered.length} documentos · <span className="text-teal-600">{ingDocsShapes.length} desde Ingeniería</span></p>
         </div>
         {canCreate && (
           <Button onClick={() => open_()} className="gap-2 shadow-sm">
@@ -251,6 +266,7 @@ export default function Drawings() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <p className="text-sm font-medium leading-snug break-words">{d.title}</p>
+                    {d._origen === 'ingenieria' && <Badge className="text-[10px] bg-teal-50 text-teal-700 border border-teal-200 shrink-0">Ingeniería</Badge>}
                     {!d.client_id && !d.obra_id && <span title="Sin obra ni cliente asignado"><AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" /></span>}
                   </div>
                   <div className="flex items-center gap-2">
@@ -265,13 +281,13 @@ export default function Drawings() {
                       <ExternalLink className="w-3 h-3" /> Ver
                     </Button>
                   )}
-                  {(isAdmin || isGerencia || isAdministracion) && (
+                  {(isAdmin || isGerencia || isAdministracion) && !d._origen && (
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-600" title="Reasignar obra/cliente" onClick={() => setReasignarDoc(d)}>
                       <Link2 className="w-3 h-3" />
                     </Button>
                   )}
-                  {canCreate && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => open_(d)}><Pencil className="w-3 h-3" /></Button>}
-                  {canDelete(d) && (
+                  {canCreate && !d._origen && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => open_(d)}><Pencil className="w-3 h-3" /></Button>}
+                  {canDelete(d) && !d._origen && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"><Trash2 className="w-3 h-3" /></Button>

@@ -20,7 +20,7 @@ import AutoCorrectTextarea from '@/components/ui/AutoCorrectTextarea';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toast } from 'sonner';
-import { TIPOS_ING_PARA_DOCUMENTAL, ingDocToManualShape } from '@/lib/documentosUnificados';
+import { ingDocToManualShape } from '@/lib/documentosUnificados';
 
 const isPermissionError = (err) => {
   const status = err?.status || err?.response?.status || err?.statusCode;
@@ -73,7 +73,7 @@ export default function Manuales() {
   // Planos/manuales subidos en Ingeniería (MaterialDocumentoOrigen), solo tipos técnicos
   const { data: ingDocs = [] } = useQuery({
     queryKey: ['manuales-ing-docs'],
-    queryFn: () => base44.entities.MaterialDocumentoOrigen.filter({ tipo: { $in: Object.keys(TIPOS_ING_PARA_DOCUMENTAL) } }),
+    queryFn: async () => (await base44.functions.invoke('listarDocumentosIngenieria', {})).data?.documentos || [],
   });
 
   const onRefresh = useCallback(async () => { await refetchManuales(); }, [refetchManuales]);
