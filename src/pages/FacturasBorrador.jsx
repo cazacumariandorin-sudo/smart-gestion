@@ -196,7 +196,7 @@ function VincularDialog({ factura, onCerrar, onVinculada }) {
                     <div className="flex gap-2 pt-1">
                         <Button variant="outline" className="flex-1" onClick={onCerrar} disabled={enviando}>Cerrar</Button>
                         <Button className="flex-1 gap-1.5" onClick={vincular} disabled={enviando || cargando || !r?.encontrada || r?.ambigua || (!r?.coincide && !confirmo)}>
-                            {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} {r && !r.coincide ? "Vincular de todos modos" : "Vincular"}
+                            {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} {r?.encontrada && !r.ambigua && !r.coincide ? "Vincular de todos modos" : "Vincular"}
                         </Button>
                     </div>
                 </CardContent>
