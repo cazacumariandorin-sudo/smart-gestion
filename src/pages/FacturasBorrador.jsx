@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, FileText, Download, Pencil, FileSpreadsheet, RotateCcw, Ban, Loader2, AlertTriangle, X } from "lucide-react";
+import { Plus, FileText, Download, Pencil, FileSpreadsheet, RotateCcw, Ban, Loader2, AlertTriangle, X, Link2, Unlink, CheckCircle2 } from "lucide-react";
+import { useUserRole } from "@/lib/useUserRole";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
@@ -115,12 +116,114 @@ function PrepararDialog({ factura, onCerrar, onPreparar }) {
     );
 }
 
+/** Compara la factura preparada con la que aparece en el libro de IVA y, si procede, la vincula (Fase 4). */
+function VincularDialog({ factura, onCerrar, onVinculada }) {
+    const [estado, setEstado] = useState({ cargando: true, resultado: null, error: "" });
+    const [confirmo, setConfirmo] = useState(false);
+    const [enviando, setEnviando] = useState(false);
+
+    const comprobar = async () => {
+        setEstado({ cargando: true, resultado: null, error: "" });
+        try {
+            const r = await base44.functions.invoke("vincularFacturaOficial", { id: factura.id, solo_comprobar: true });
+            setEstado({ cargando: false, resultado: r.data, error: "" });
+        } catch (err) {
+            setEstado({ cargando: false, resultado: null, error: mensajeError(err) });
+        }
+    };
+    useEffect(() => { comprobar(); }, [factura.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const vincular = async () => {
+        setEnviando(true);
+        try {
+            const r = await base44.functions.invoke("vincularFacturaOficial", { id: factura.id, confirmar_diferencias: confirmo });
+            await onVinculada(r.data);
+        } catch (err) {
+            toast.error(mensajeError(err));
+        } finally { setEnviando(false); }
+    };
+
+    const { cargando, resultado: r, error } = estado;
+    const fila = (etiqueta, borrador, oficial, igual) => (
+        <tr key={etiqueta} className="border-t">
+            <td className="py-1 pr-2 text-muted-foreground">{etiqueta}</td>
+            <td className="py-1 pr-2 text-right">{borrador}</td>
+            <td className="py-1 text-right font-medium">{oficial} <span className={igual ? "text-green-600" : "text-red-600"}>{igual ? "✓" : "✗"}</span></td>
+        </tr>
+    );
+    return (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <Card className="max-w-lg w-full">
+                <CardHeader>
+                    <div className="flex items-center justify-between">
+                        <CardTitle className="text-base">Vincular con la factura oficial · {factura.numero_oficial}</CardTitle>
+                        <Button variant="ghost" size="icon" onClick={onCerrar}><X className="w-4 h-4" /></Button>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                    {cargando && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Buscando la factura en el libro de IVA…</div>}
+                    {error && <div className="rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-800">{error}</div>}
+                    {r && !r.encontrada && (
+                        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                            <p>La factura <strong>{factura.numero_oficial}</strong> todavía no aparece en el libro de IVA. Importa el último export de Contasimple (Contabilidad → IVA 303 → importar facturas emitidas) y vuelve a comprobar.</p>
+                            <Button size="sm" variant="outline" onClick={comprobar}>Volver a comprobar</Button>
+                        </div>
+                    )}
+                    {r?.encontrada && r.ambigua && (
+                        <div className="rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-800">Hay varias facturas distintas con el número {factura.numero_oficial} en el libro de IVA. Revísalo antes de vincular.</div>
+                    )}
+                    {r?.encontrada && !r.ambigua && r.oficial && (
+                        <>
+                            <p className="text-xs text-muted-foreground">Factura oficial del {r.oficial.fecha_factura ? format(new Date(r.oficial.fecha_factura), "dd/MM/yyyy") : "—"} encontrada en el libro de IVA.</p>
+                            <table className="w-full text-xs">
+                                <thead><tr className="text-muted-foreground"><th className="text-left font-normal"></th><th className="text-right font-normal pr-2">Borrador</th><th className="text-right font-normal">Oficial</th></tr></thead>
+                                <tbody>
+                                    {fila("Base imponible", eur(factura.base_imponible ?? factura.importe), eur(r.oficial.base), Math.abs((factura.base_imponible ?? factura.importe ?? 0) - r.oficial.base) <= 0.01)}
+                                    {fila("Total", eur(factura.total_con_iva), eur(r.oficial.total), Math.abs((factura.total_con_iva ?? 0) - r.oficial.total) <= 0.01)}
+                                </tbody>
+                            </table>
+                            {r.coincide ? (
+                                <div className="flex items-center gap-2 rounded-md border border-green-300 bg-green-50 p-2 text-xs text-green-800"><CheckCircle2 className="w-4 h-4" /> Coincide con el borrador.</div>
+                            ) : (
+                                <div className="rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-800 space-y-2">
+                                    <p className="font-medium">Hay diferencias:</p>
+                                    <ul className="list-disc pl-4">{r.diferencias.map((d) => <li key={d}>{d}</li>)}</ul>
+                                    <label className="flex items-start gap-2 cursor-pointer"><input type="checkbox" className="mt-0.5" checked={confirmo} onChange={(e) => setConfirmo(e.target.checked)} /> Confirmo que las diferencias son correctas y quiero vincular de todos modos.</label>
+                                </div>
+                            )}
+                        </>
+                    )}
+                    <div className="flex gap-2 pt-1">
+                        <Button variant="outline" className="flex-1" onClick={onCerrar} disabled={enviando}>Cerrar</Button>
+                        <Button className="flex-1 gap-1.5" onClick={vincular} disabled={enviando || cargando || !r?.encontrada || r?.ambigua || (!r?.coincide && !confirmo)}>
+                            {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} {r && !r.coincide ? "Vincular de todos modos" : "Vincular"}
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
 export default function FacturasBorrador() {
     const queryClient = useQueryClient();
     const [showForm, setShowForm] = useState(false);
     const [editando, setEditando] = useState(null);
     const [preparando, setPreparando] = useState(null);
     const [cargando, setCargando] = useState(null);
+
+    const { role } = useUserRole();
+    // Solo estos roles pueden deshacer un vínculo con la factura oficial (el servidor lo exige también)
+    const puedeDesvincular = ["admin", "propietario", "gerencia", "administracion"].includes(role);
+    const [vinculando, setVinculando] = useState(null);
+    // El libro solo lo pueden leer algunos roles: si falla, simplemente no se muestra el aviso "ya está en el libro"
+    const { data: libroNumeros = [] } = useQuery({
+        queryKey: ["libro_emitidas_numeros"],
+        queryFn: () => base44.entities.FacturaIVA.filter({ tipo: "emitida" }, "-fecha_factura", 2000),
+        retry: false,
+    });
+    const normalizar = (n) => String(n ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const enLibro = new Set(libroNumeros.filter((x) => x.estado !== "anulada").map((x) => normalizar(x.numero_factura)));
 
     const { data: facturas = [], isLoading } = useQuery({
         queryKey: ["facturas_borrador"],
@@ -170,6 +273,30 @@ export default function FacturasBorrador() {
         } catch (e) {
             toast.error("No se pudo generar el PDF: " + (e?.message || "error desconocido"));
         } finally { setCargando(null); }
+    };
+
+    const alVincular = async (r) => {
+        await queryClient.invalidateQueries({ queryKey: ["facturas_borrador"] });
+        queryClient.invalidateQueries({ queryKey: ["presupuestos"] });
+        const p = r?.presupuesto;
+        toast.success(p
+            ? (p.estado === "facturado"
+                ? `Factura vinculada. El presupuesto ${p.codigo_registro} queda como facturado.`
+                : `Factura vinculada. Presupuesto ${p.codigo_registro}: facturado ${eur(p.facturado)} de ${eur(p.importe)}.`)
+            : (r?.mensaje || "Factura vinculada"));
+        setVinculando(null);
+    };
+
+    const desvincular = async (f) => {
+        if (!window.confirm(`¿Deshacer el vínculo de ${f.codigo_registro} con la factura oficial ${f.numero_oficial}? La factura vuelve a "preparada" y el presupuesto, si estaba facturado, a "aceptado".`)) return;
+        try {
+            const r = await base44.functions.invoke("vincularFacturaOficial", { id: f.id, desvincular: true });
+            await queryClient.invalidateQueries({ queryKey: ["facturas_borrador"] });
+            queryClient.invalidateQueries({ queryKey: ["presupuestos"] });
+            toast.success(r.data?.mensaje || "Vínculo deshecho");
+        } catch (err) {
+            toast.error(mensajeError(err));
+        }
     };
 
     const redescargarExcel = async (f) => {
@@ -236,6 +363,15 @@ export default function FacturasBorrador() {
                                     <div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Nº oficial (Contasimple)</span><span className="font-mono font-medium">{f.numero_oficial}</span></div>
                                 )}
                                 {f.presupuesto_codigo && <div className="text-xs text-muted-foreground">Desde el presupuesto {f.presupuesto_codigo}</div>}
+                                {estado === "preparada" && enLibro.has(normalizar(f.numero_oficial)) && (
+                                    <div className="flex items-center gap-1 text-xs text-green-700"><CheckCircle2 className="w-3 h-3" /> La factura {f.numero_oficial} ya está en el libro de IVA: puedes vincularla.</div>
+                                )}
+                                {estado === "emitida" && (
+                                    <div className="space-y-0.5 text-xs">
+                                        <div className="flex items-center gap-1 text-green-700"><CheckCircle2 className="w-3 h-3" /> Vinculada con la factura oficial {f.numero_oficial}</div>
+                                        {f.vinculo_diferencias?.length > 0 && <div className="text-amber-700">Con diferencias confirmadas: {f.vinculo_diferencias.join("; ")}</div>}
+                                    </div>
+                                )}
 
                                 <div className="flex flex-wrap gap-1.5 pt-1 border-t">
                                     <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => descargarPdf(f)} disabled={cargando === f.id + "pdf"}>
@@ -254,6 +390,12 @@ export default function FacturasBorrador() {
                                             </Button>
                                             <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => cambiarEstado(f, "borrador", `¿Volver ${f.codigo_registro} a borrador? Se libera el número oficial ${f.numero_oficial}.`)}><RotateCcw className="w-3 h-3" /> Volver a borrador</Button>
                                         </>
+                                    )}
+                                    {estado === "preparada" && (
+                                        <Button size="sm" className="h-7 gap-1 text-xs" onClick={() => setVinculando(f)}><Link2 className="w-3 h-3" /> Vincular con la factura oficial</Button>
+                                    )}
+                                    {estado === "emitida" && puedeDesvincular && (
+                                        <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => desvincular(f)}><Unlink className="w-3 h-3" /> Deshacer vínculo</Button>
                                     )}
                                     {(estado === "borrador" || estado === "preparada") && (
                                         <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => cambiarEstado(f, "anulada", `¿Anular la factura borrador ${f.codigo_registro}? Sus partes y extras quedan libres.`)}><Ban className="w-3 h-3" /> Anular</Button>
@@ -275,6 +417,9 @@ export default function FacturasBorrador() {
                     onCancel={() => { setShowForm(false); setEditando(null); }}
                     onSubmit={(data) => guardarMutation.mutate(data)}
                 />
+            )}
+            {vinculando && (
+                <VincularDialog factura={vinculando} onCerrar={() => setVinculando(null)} onVinculada={alVincular} />
             )}
             {preparando && (
                 <PrepararDialog factura={preparando} onCerrar={() => setPreparando(null)} onPreparar={(datos) => prepararYDescargar(preparando, datos)} />
