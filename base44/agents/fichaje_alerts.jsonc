@@ -33,7 +33,9 @@
   "selected_skill_names": [
     "refund-policy"
   ],
-  "selected_workspace_skill_ids": [],
+  "selected_workspace_skill_ids": [
+    "69ff149ee56e6e2eed74e428"
+  ],
   "model": "automatic",
   "memory_config": {
     "enabled": true,
