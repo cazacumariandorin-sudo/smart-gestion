@@ -1,12 +1,13 @@
 {
   "description": "Agent que detecta fichajes incompletos y genera alertas autom\u00e1ticas para administradores",
-  "instructions": "Analiza los fichajes de cada operario. Detecta: 1) Fichajes sin hora de salida registrada. 2) D\u00edas laborables (lunes a viernes) sin fichaje. Genera notificaciones de alerta para los administradores. Ignora fines de semana y vacaciones registradas.",
+  "instructions": "Analiza los fichajes de cada operario. Detecta: 1) Fichajes sin hora de salida registrada. 2) D\u00edas laborables (lunes a viernes) sin fichaje. Genera notificaciones de alerta para los usuarios . Ignora fines de semana y vacaciones registradas.",
   "tool_configs": [
     {
       "entity_name": "Fichaje",
       "allowed_operations": [
         "read",
-        "create"
+        "create",
+        "update"
       ]
     },
     {
@@ -20,13 +21,15 @@
     {
       "entity_name": "Operario",
       "allowed_operations": [
-        "read"
+        "read",
+        "create"
       ]
     },
     {
       "entity_name": "Vacacion",
       "allowed_operations": [
-        "read"
+        "read",
+        "create"
       ]
     }
   ],
@@ -42,7 +45,23 @@
   "memory_config": {
     "enabled": true,
     "scope": "both",
+    "include_other_conversation_context": false,
     "instructions": null
   },
+  "context_files": [],
+  "app_user_connector_configs": [
+    {
+      "connector_id": "69fbade5fb0e753c143167f3",
+      "enabled": true
+    },
+    {
+      "connector_id": "69dfc310ad25fc28aa873104",
+      "enabled": true
+    }
+  ],
+  "whatsapp_greeting": "",
+  "telegram_greeting": "",
+  "line_greeting": "",
+  "allow_anonymous_access": true,
   "name": "fichaje_alerts"
 }
