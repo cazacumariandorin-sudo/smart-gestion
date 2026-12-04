@@ -37,7 +37,8 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import FacturasBorrador from '@/pages/FacturasBorrador';
-export { React, act, createRoot, MemoryRouter, QueryClient, QueryClientProvider, FacturasBorrador };`);
+import Presupuestos from '@/pages/Presupuestos';
+export { React, act, createRoot, MemoryRouter, QueryClient, QueryClientProvider, FacturasBorrador, Presupuestos };`);
 const esbuild = await import(pathToFileURL(path.join(ROOT, 'node_modules/esbuild/lib/main.js')).href);
 const resolverSrc = (p) => { const b = path.resolve(ROOT, 'src', p); for (const c of [b, b + '.jsx', b + '.js', path.join(b, 'index.jsx'), path.join(b, 'index.js')]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c; return null; };
 await esbuild.build({
@@ -63,7 +64,7 @@ globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} 
 w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
 w.HTMLElement.prototype.scrollIntoView = () => {};
 let confirmar = true; w.confirm = () => confirmar; globalThis.confirm = w.confirm;
-const { React, act, createRoot, MemoryRouter, QueryClient, QueryClientProvider, FacturasBorrador } = await import(pathToFileURL(path.join(tmp, 'out.mjs')).href);
+const { React, act, createRoot, MemoryRouter, QueryClient, QueryClientProvider, FacturasBorrador, Presupuestos } = await import(pathToFileURL(path.join(tmp, 'out.mjs')).href);
 
 let ok = 0, fail = 0; const t = (n, c, x = '') => { c ? ok++ : (fail++, console.log('FALLA', n, x)); };
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,11 +80,11 @@ const fac = (id, n, estado, extra = {}) => ({ id, codigo_registro: 'FBR-2026-000
 const datosBase = (rol = 'gerencia') => ({ llamadas: [], rol,
   FacturaBorrador: [fac('f1', 1, 'preparada', { numero_oficial: '2026-0104' }), fac('f2', 2, 'preparada', { numero_oficial: '2026-0300' }), fac('f3', 3, 'emitida', { numero_oficial: '2026-0090', vinculo_diferencias: ['Base imponible: borrador 650,00 € / factura oficial 657,50 €'] }), fac('f4', 4, 'borrador')],
   FacturaIVA_filter: [{ numero_factura: '2026-0104', estado: 'revisada' }, { numero_factura: '2026-0090', estado: 'revisada' }, { numero_factura: '2026-0055', estado: 'anulada' }] });
-async function abrir(rol) {
-  globalThis.__datos = datosBase(rol); document.body.innerHTML = '<div id="root"></div>';
+async function abrir(rol, Pagina = FacturasBorrador, extra = {}) {
+  globalThis.__datos = { ...datosBase(rol), ...extra }; document.body.innerHTML = '<div id="root"></div>';
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRoot(document.getElementById('root'));
-  await act(async () => { root.render(React.createElement(MemoryRouter, null, React.createElement(QueryClientProvider, { client: qc }, React.createElement(FacturasBorrador)))); });
+  await act(async () => { root.render(React.createElement(MemoryRouter, null, React.createElement(QueryClientProvider, { client: qc }, React.createElement(Pagina)))); });
   await flush(); await flush(); return root;
 }
 const OFICIAL = { numero_factura: '2026-0104', fecha_factura: '2026-10-19', base: 657.5, iva: 138.08, total: 795.58, nif: 'B87772463', ids: ['i1'] };
@@ -137,6 +138,16 @@ confirmar = false; n0 = llamadasA().length; await click(botonesCon('Deshacer ví
 t('deshacer sin confirmar: no se llama al servidor', llamadasA().length === n0);
 confirmar = true; await click(botonesCon('Deshacer vínculo')[0]);
 t('deshacer confirmado: se envía desvincular para la emitida (f3)', llamadasA().at(-1)[1].desvincular === true && llamadasA().at(-1)[1].id === 'f3');
+await act(async () => root.unmount());
+// ═══ Presupuestos: aceptar directamente desde borrador y crear la factura borrador ═══
+const pres = (id, n, estado, importe) => ({ id, codigo_registro: 'PRE-2026-0000' + n, titulo: 'Presupuesto ' + n, estado, cliente_name: 'REGENERA', fecha: '2026-10-10', importe, conceptos: [], partes_trabajo_ids: [] });
+root = await abrir('gerencia', Presupuestos, { Presupuesto: [pres('p1', 7, 'aceptado', 100), pres('p2', 8, 'borrador', 50), pres('p3', 9, 'enviado', 70)] });
+t('presupuestos: "Aceptado" sale en el borrador y en el enviado (2) y "Marcar como enviado" solo en el borrador (1)', botonesCon('Aceptado').length === 2 && botonesCon('Marcar como enviado').length === 1, JSON.stringify([botonesCon('Aceptado').length, botonesCon('Marcar como enviado').length]));
+t('presupuestos: "Crear factura borrador" solo en el aceptado (1)', botonesCon('Crear factura borrador').length === 1);
+globalThis.__invoke = async () => ({ data: { success: true, mensaje: 'Estado: aceptado' } });
+await click(botonesCon('Aceptado')[0]);
+const aceptar = globalThis.__datos.llamadas.filter((c) => c[0] === 'cambiarEstadoPresupuesto').at(-1);
+t('presupuestos: aceptar el borrador envía su id y "aceptado" al servidor', !!aceptar && aceptar[1].id === 'p2' && aceptar[1].estado === 'aceptado', JSON.stringify(aceptar));
 await act(async () => root.unmount());
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`pantalla del vínculo con la factura oficial: ${ok} OK, ${fail} fallos`); process.exit(fail ? 1 : 0);

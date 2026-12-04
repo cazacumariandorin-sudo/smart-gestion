@@ -25,9 +25,9 @@ Deno.serve(async (req) => {
     if (!transicionPermitida(de, estado)) {
       return Response.json({ error: `No se puede pasar de "${de}" a "${estado}"`, code: 'TRANSICION_NO_PERMITIDA', de, a: estado }, { status: 409 });
     }
-    if (estado === 'enviado') {
+    if (estado === 'enviado' || estado === 'aceptado') {
       const hayImporte = (p.conceptos || []).some((c: any) => c.tipo !== 'texto') && Number(p.importe) > 0;
-      if (!hayImporte) return Response.json({ error: 'Un presupuesto sin importe no se puede enviar: pon precio a las líneas', code: 'SIN_IMPORTE' }, { status: 400 });
+      if (!hayImporte) return Response.json({ error: `Un presupuesto sin importe no se puede ${estado === 'aceptado' ? 'aceptar' : 'enviar'}: pon precio a las líneas`, code: 'SIN_IMPORTE' }, { status: 400 });
     }
     if (de === 'rechazado' && estado === 'borrador') {
       const todos = await base44.entities.Presupuesto.list('-created_date', 1000);

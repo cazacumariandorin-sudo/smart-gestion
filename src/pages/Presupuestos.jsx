@@ -25,7 +25,10 @@ const ESTADOS_ACTIVOS = ["borrador", "enviado", "aceptado", "facturado"];
 
 // Acciones de estado permitidas (el servidor valida las mismas transiciones)
 const ACCIONES = {
-    borrador: [{ a: "enviado", label: "Marcar como enviado", icon: Send }],
+    borrador: [
+        { a: "enviado", label: "Marcar como enviado", icon: Send },
+        { a: "aceptado", label: "Aceptado", icon: Check, confirmar: true },
+    ],
     enviado: [
         { a: "aceptado", label: "Aceptado", icon: Check, confirmar: true },
         { a: "rechazado", label: "Rechazado", icon: X, confirmar: true },

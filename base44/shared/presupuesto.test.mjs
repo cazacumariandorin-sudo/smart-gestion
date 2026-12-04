@@ -66,7 +66,8 @@ t('5.000 documentos aleatorios = cálculo exacto con BigInt', dif === 0, `${dif}
 
 // ═══ 2) REGLAS ═══════════════════════════════════════════════════════════════
 t('transiciones: borrador→enviado; enviado→aceptado/rechazado/borrador; rechazado→borrador', R.transicionPermitida('borrador', 'enviado') && ['aceptado', 'rechazado', 'borrador'].every((e) => R.transicionPermitida('enviado', e)) && R.transicionPermitida('rechazado', 'borrador'));
-t('transiciones prohibidas: borrador→aceptado, aceptado→cualquiera', !R.transicionPermitida('borrador', 'aceptado') && !['borrador', 'enviado', 'rechazado', 'facturado'].some((e) => R.transicionPermitida('aceptado', e)));
+t('transiciones: borrador→aceptado permitido (aceptación directa)', R.transicionPermitida('borrador', 'aceptado'));
+t('transiciones prohibidas: borrador→rechazado/facturado y aceptado→cualquiera', !R.transicionPermitida('borrador', 'rechazado') && !R.transicionPermitida('borrador', 'facturado') && !['borrador', 'enviado', 'rechazado', 'facturado'].some((e) => R.transicionPermitida('aceptado', e)));
 t('roles con acceso a presupuestos (DOC-08)', JSON.stringify(R.ROLES_PRESUPUESTO) === JSON.stringify(['admin', 'propietario', 'gerencia', 'administracion', 'director_comercial', 'ingeniero']));
 t('validación: IVA 7 %, precio Infinity y línea sin descripción rechazados', R.validarConceptos([L('x', 1, 1, 7)]).length === 1 && R.validarConceptos([L('x', 1, Infinity)]).length === 1 && R.validarConceptos([{ cantidad: 1, precio_unitario: 1 }]).length === 1);
 t('fechas: +30 días (09/10→08/11, 19/10→18/11, año nuevo y bisiesto)', R.sumarDias('2026-10-09', 30) === '2026-11-08' && R.sumarDias('2026-10-19', 30) === '2026-11-18' && R.sumarDias('2027-12-15', 30) === '2028-01-14' && R.sumarDias('2028-02-15', 30) === '2028-03-16');
@@ -113,7 +114,15 @@ t('editar id inexistente → 404', (await llamar('guardar', U('gerencia'), { id:
 const cero = await llamar('guardar', U('gerencia'), base({ cliente_id: 'c-cero', conceptos: [T('solo texto'), L('sin precio', 3, 0)] }));
 r = await llamar('estado', U('gerencia'), { id: cero.j.data.id, estado: 'enviado' });
 t('sin importe no se puede enviar (400 SIN_IMPORTE)', r.s === 400 && r.j.code === 'SIN_IMPORTE');
-t('borrador → aceptado no permitido (409)', (await llamar('estado', U('gerencia'), { id: idEd, estado: 'aceptado' })).j.code === 'TRANSICION_NO_PERMITIDA');
+r = await llamar('estado', U('gerencia'), { id: cero.j.data.id, estado: 'aceptado' });
+t('sin importe tampoco se puede aceptar directamente (400 SIN_IMPORTE)', r.s === 400 && r.j.code === 'SIN_IMPORTE' && /aceptar/.test(r.j.error), JSON.stringify(r.j));
+const directo = await llamar('guardar', U('gerencia'), base({ cliente_id: 'c-directo', conceptos: [L('trabajo directo', 2, 50)] }));
+r = await llamar('estado', U('gerencia'), { id: directo.j.data.id, estado: 'aceptado', motivo: 'Aceptado de palabra' });
+const pd = globalThis.__ctx.db.find((x) => x.id === directo.j.data.id);
+t('aceptación directa desde borrador (200): queda registrada con su motivo y su autor', r.s === 200 && pd.estado === 'aceptado' && pd.historial_estados.at(-1).motivo === 'Aceptado de palabra' && pd.historial_estados.at(-1).por === 'gerencia@simantec.es', JSON.stringify(r.j));
+t('un presupuesto aceptado directamente ya no es editable (409 NO_EDITABLE)', (await llamar('guardar', U('gerencia'), { id: directo.j.data.id, conceptos: [L('x', 1, 1)] })).j.code === 'NO_EDITABLE');
+t('y desde aceptado no se vuelve a borrador ni a enviado (409)', (await llamar('estado', U('gerencia'), { id: directo.j.data.id, estado: 'borrador' })).s === 409 && (await llamar('estado', U('gerencia'), { id: directo.j.data.id, estado: 'enviado' })).s === 409);
+t('borrador → rechazado no permitido (409)', (await llamar('estado', U('gerencia'), { id: idEd, estado: 'rechazado' })).j.code === 'TRANSICION_NO_PERMITIDA');
 r = await llamar('estado', U('gerencia'), { id: idEd, estado: 'enviado' });
 t('borrador → enviado y queda registrado con autor', r.s === 200 && globalThis.__ctx.db[0].historial_estados.length === 2 && globalThis.__ctx.db[0].historial_estados[1].por === 'gerencia@simantec.es');
 t('editar un enviado → 409 NO_EDITABLE', (await llamar('guardar', U('gerencia'), { id: idEd, conceptos: [L('x', 1, 1)] })).j.code === 'NO_EDITABLE');

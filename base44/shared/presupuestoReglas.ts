@@ -11,7 +11,7 @@ export type Estado = typeof ESTADOS[number];
 
 // aceptado → facturado se habilitará al vincular la factura oficial (fase posterior)
 export const TRANSICIONES: Record<string, string[]> = {
-  borrador: ['enviado'],
+  borrador: ['enviado', 'aceptado'],   // se puede aceptar directamente (aceptación de palabra o por correo), sin pasar por "enviado"
   enviado: ['aceptado', 'rechazado', 'borrador'],
   aceptado: [],
   rechazado: ['borrador'],
