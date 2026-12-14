@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
+import { toast } from 'sonner';
+import { useEffect } from 'react';
 const PRIORIDAD_CONFIG = {
   urgente: { color: 'bg-red-500', pulse: 'animate-ping', text: 'text-red-500', label: 'Urgente', badgeClass: 'bg-red-100 text-red-700 border-red-200' },
   alta:    { color: 'bg-orange-500', pulse: 'animate-ping', text: 'text-orange-500', label: 'Alta', badgeClass: 'bg-orange-100 text-orange-700 border-orange-200' },
@@ -140,13 +142,21 @@ function TareaItem({ tarea, onCompletar, onDescartar, completando }) {
 // ── Panel principal ──────────────────────────────────────────────────────────
 export function PanelTareas({ tareasSeleccionadas, onClose }) {
   const [completando, setCompletando] = useState(null);
+  const [resueltas, setResueltas] = useState([]);   // ids ya completados o descartados desde este panel
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
     mutationFn: ({ id, estado }) => base44.entities.AsistenteTarea.update(id, { estado }),
-    onSuccess: () => {
+    onSuccess: (_resultado, { id }) => {
+      // La lista que recibe el panel es una copia tomada al abrirlo y no se refresca sola:
+      // por eso la tarea resuelta se retira aquí, además de invalidar la consulta del indicador.
+      setResueltas((prev) => [...prev, id]);
       queryClient.invalidateQueries({ queryKey: ['tareas_admin'] });
       setCompletando(null);
+    },
+    onError: (err) => {
+      setCompletando(null);
+      toast.error('No se pudo actualizar la tarea: ' + (err?.response?.data?.error || err?.message || 'inténtalo de nuevo'));
     },
   });
 
@@ -160,7 +170,12 @@ export function PanelTareas({ tareasSeleccionadas, onClose }) {
     mutation.mutate({ id, estado: 'descartada' });
   };
 
-  const pendientes = tareasSeleccionadas.filter(t => t.estado === 'pendiente');
+  const pendientes = tareasSeleccionadas.filter(t => t.estado === 'pendiente' && !resueltas.includes(t.id));
+
+  // Al resolver la última tarea, el panel se cierra solo
+  useEffect(() => {
+    if (resueltas.length > 0 && pendientes.length === 0) onClose();
+  }, [resueltas.length, pendientes.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
